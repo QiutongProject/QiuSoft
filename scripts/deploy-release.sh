@@ -12,9 +12,16 @@
 # target the origin IP/host directly; the proxied domain name cannot be used
 # for SSH. Set SOFTDOCK_REMOTE to that address (required).
 #
+# Optional Cloudflare cache purge (needed when HTML/API are edge-cached by
+# Cache Rules; see docs/CLOUDFLARE.md): set CLOUDFLARE_ZONE_ID and
+# CLOUDFLARE_API_TOKEN (scoped token with Zone:Cache Purge). If unset, the
+# script skips the purge and reminds you to purge manually. Use
+# CLOUDFLARE_API_BASE only for tests/mirrors.
+#
 # Usage:
 #   SOFTDOCK_REMOTE=root@YOUR_SERVER_IP scripts/deploy-release.sh
 #   SOFTDOCK_REMOTE=root@YOUR_SERVER_IP SOFTDOCK_REMOTE_BASE=/opt/softdock scripts/deploy-release.sh
+#   SOFTDOCK_REMOTE=root@YOUR_SERVER_IP CLOUDFLARE_ZONE_ID=... CLOUDFLARE_API_TOKEN=... scripts/deploy-release.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -105,5 +112,24 @@ done
 
 echo "[deploy] release active: \$REL"
 REMOTE_SCRIPT
+
+# Purge the edge cache after activation so a cached index.html can never point
+# at hashed assets that the new release no longer serves.
+CF_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
+CF_ZONE="${CLOUDFLARE_ZONE_ID:-}"
+CF_API_BASE="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
+if [ -n "$CF_TOKEN" ] && [ -n "$CF_ZONE" ]; then
+  echo "[deploy] purging Cloudflare cache for zone $CF_ZONE ..."
+  if curl -fsS -m 25 -X POST "$CF_API_BASE/zones/$CF_ZONE/purge_cache" \
+      -H "Authorization: Bearer $CF_TOKEN" \
+      -H 'Content-Type: application/json' \
+      --data '{"purge_everything":true}' >/dev/null; then
+    echo "[deploy] Cloudflare cache purged."
+  else
+    echo "[deploy] WARNING: Cloudflare purge failed; purge manually (Caching > Configuration > Purge Everything)." >&2
+  fi
+else
+  echo "[deploy] Cloudflare purge skipped (set CLOUDFLARE_ZONE_ID + CLOUDFLARE_API_TOKEN to auto-purge after deploy)."
+fi
 
 echo "[deploy] done. Verify: https://fly117.top/api/health"

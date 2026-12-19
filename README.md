@@ -195,6 +195,7 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 ## 文档索引
 
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — 线上部署记录、服务器布局、Nginx/systemd/TLS 配置、发布与回滚、备份、排障。
+- [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) — Cloudflare Free 的安全设置、WAF/速率限制/缓存规则、免费额度最大化与部署后自动 Purge。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 架构、请求链路、数据模型、认证与安全设计。
 - [docs/EXTENDING.md](docs/EXTENDING.md) — 扩展指南与常见扩展做法。
 - [docs/API.md](docs/API.md) — 完整 REST API 契约、校验规则与数据形状。
