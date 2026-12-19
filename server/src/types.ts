@@ -26,6 +26,8 @@ export interface SiteSettings {
   contactEmail: string;
   contactGithub: string;
   contactDouyin: string;
+  contactDouyinUrl: string;
+  contactQq: string;
 }
 
 export const DEFAULT_SETTINGS: Readonly<SiteSettings> = Object.freeze({
@@ -41,6 +43,8 @@ export const DEFAULT_SETTINGS: Readonly<SiteSettings> = Object.freeze({
   contactEmail: '',
   contactGithub: '',
   contactDouyin: '',
+  contactDouyinUrl: '',
+  contactQq: '',
 });
 
 export const SETTINGS_KEYS = [
@@ -56,6 +60,8 @@ export const SETTINGS_KEYS = [
   'contactEmail',
   'contactGithub',
   'contactDouyin',
+  'contactDouyinUrl',
+  'contactQq',
 ] as const;
 
 export const SETTINGS_LIMITS: Readonly<Record<keyof SiteSettings, { min: number; max: number }>> = Object.freeze({
@@ -71,6 +77,8 @@ export const SETTINGS_LIMITS: Readonly<Record<keyof SiteSettings, { min: number;
   contactEmail: { min: 0, max: 120 },
   contactGithub: { min: 0, max: 39 },
   contactDouyin: { min: 0, max: 40 },
+  contactDouyinUrl: { min: 0, max: 300 },
+  contactQq: { min: 0, max: 12 },
 });
 
 export interface Asset {

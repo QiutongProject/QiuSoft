@@ -18,6 +18,8 @@ const DEFAULT_SETTINGS = {
   contactEmail: '',
   contactGithub: '',
   contactDouyin: '',
+  contactDouyinUrl: '',
+  contactQq: '',
 };
 
 function assertErrorEnvelope(body: any, code: string): void {

@@ -16,6 +16,8 @@ export interface SiteSettings {
   contactEmail: string;
   contactGithub: string;
   contactDouyin: string;
+  contactDouyinUrl: string;
+  contactQq: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -32,6 +34,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   contactEmail: '',
   contactGithub: '',
   contactDouyin: '',
+  contactDouyinUrl: '',
+  contactQq: '',
 };
 
 export interface Asset {

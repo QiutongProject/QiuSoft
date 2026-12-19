@@ -31,6 +31,11 @@ const EMAIL_RE =
 const GITHUB_USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 // Douyin ID (抖音号): letters, digits, underscore, dot or hyphen, 1-40 chars.
 const DOUYIN_ID_RE = /^[A-Za-z0-9_.-]{1,40}$/;
+// QQ number: 5-12 digits, no leading zero.
+const QQ_RE = /^[1-9][0-9]{4,11}$/;
+// Direct Douyin profile homepage: HTTPS on douyin.com / v.douyin.com / iesdouyin.com only.
+const DOUYIN_URL_RE =
+  /^https:\/\/(?:(?:www|v)\.)?douyin\.com\/\S+$|^https:\/\/www\.iesdouyin\.com\/\S+$/i;
 
 const SETTINGS_LABELS: Record<keyof SiteSettings, string> = {
   siteName: '站点名称',
@@ -45,6 +50,8 @@ const SETTINGS_LABELS: Record<keyof SiteSettings, string> = {
   contactEmail: '联系邮箱',
   contactGithub: '站长 GitHub',
   contactDouyin: '抖音号',
+  contactDouyinUrl: '抖音主页链接',
+  contactQq: 'QQ 号',
 };
 
 /* ------------------------------------------------------------------ */
@@ -474,6 +481,12 @@ export function parseSettingsPatch(body: unknown): Partial<SiteSettings> {
     }
     if (key === 'contactDouyin' && s !== '' && !DOUYIN_ID_RE.test(s)) {
       throw validationError('抖音号格式不正确（仅支持字母、数字、下划线、点号和连字符）', key);
+    }
+    if (key === 'contactDouyinUrl' && s !== '' && !DOUYIN_URL_RE.test(s)) {
+      throw validationError('抖音主页链接格式不正确（需为 douyin.com 或 iesdouyin.com 的 https 链接）', key);
+    }
+    if (key === 'contactQq' && s !== '' && !QQ_RE.test(s)) {
+      throw validationError('QQ 号格式不正确（应为 5–12 位数字，且不能以 0 开头）', key);
     }
     out[key] = s;
   }

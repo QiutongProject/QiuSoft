@@ -58,6 +58,8 @@ interface SiteSettings {
   contactEmail: string;   // 0..120, valid email or empty
   contactGithub: string;  // 0..39, GitHub username (letters/digits/hyphens, no leading/trailing hyphen) or empty
   contactDouyin: string;  // 0..40, Douyin ID (letters/digits/underscore/dot/hyphen) or empty
+  contactDouyinUrl: string; // 0..300, https://*.douyin.com/... or https://www.iesdouyin.com/... direct profile URL, or empty
+  contactQq: string;      // 0..12, QQ number (5..12 digits, no leading zero) or empty
 }
 ```
 
@@ -73,6 +75,8 @@ Defaults for other fields:
 - `contactEmail`: `""`
 - `contactGithub`: `""`
 - `contactDouyin`: `""`
+- `contactDouyinUrl`: `""`
+- `contactQq`: `""`
 - `siteName`: `"QiuSoft"`
 
 ### Asset
@@ -473,7 +477,8 @@ computed incrementally by the admin browser while uploading):
 ### `PUT /api/admin/settings`
 Body: partial `SiteSettings`. Unknown keys ignored; provided values validated per field
 (`contactEmail` must be a valid email or empty; `contactGithub` must be a GitHub username or empty;
-`contactDouyin` must be a Douyin ID or empty). → `{ settings: SiteSettings }`
+`contactDouyin` must be a Douyin ID or empty; `contactDouyinUrl` must be an https douyin.com / iesdouyin.com URL or empty;
+`contactQq` must be a 5–12 digit QQ number or empty). → `{ settings: SiteSettings }`
 
 ### `GET /api/admin/stats`
 ```ts

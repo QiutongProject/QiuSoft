@@ -42,6 +42,8 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
       contactEmail: '',
       contactGithub: '',
       contactDouyin: '',
+      contactDouyinUrl: '',
+      contactQq: '',
     });
 
     // Empty patch is a no-op success.
@@ -56,8 +58,10 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
       heroTitle: '把好软件放在一起',
       announcement: '  周末维护通知：周六凌晨 2 点例行升级  ',
       contactEmail: '  hello@example.com  ',
-      contactGithub: '  qiutongproject  ',
-      contactDouyin: ' 28515199020 ',
+      contactGithub: '  octocat  ',
+      contactDouyin: ' 123456789 ',
+      contactDouyinUrl: ' https://www.douyin.com/user/MS4wLjABAAAAexample ',
+      contactQq: ' 123456789 ',
       icp: ' 京ICP备00000000号-1 ',
       unknownKey: 'ignored',
       anotherUnknown: { nested: true },
@@ -71,8 +75,10 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
     assert.equal(s.heroTitle, '把好软件放在一起');
     assert.equal(s.announcement, '周末维护通知：周六凌晨 2 点例行升级');
     assert.equal(s.contactEmail, 'hello@example.com');
-    assert.equal(s.contactGithub, 'qiutongproject');
-    assert.equal(s.contactDouyin, '28515199020');
+    assert.equal(s.contactGithub, 'octocat');
+    assert.equal(s.contactDouyin, '123456789');
+    assert.equal(s.contactDouyinUrl, 'https://www.douyin.com/user/MS4wLjABAAAAexample');
+    assert.equal(s.contactQq, '123456789');
     assert.equal(s.icp, '京ICP备00000000号-1');
     // Unspecified fields unchanged; unknown keys never leak into settings.
     assert.equal(s.description, defaults.description);
@@ -101,10 +107,12 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
         contactEmail: '',
         contactGithub: '',
         contactDouyin: '',
+        contactDouyinUrl: '',
+        contactQq: '',
       },
     });
     assert.equal(cleared.status, 200);
-    for (const key of ['tagline', 'description', 'heroBadge', 'heroTitle', 'heroSubtitle', 'announcement', 'footerNote', 'icp', 'contactEmail', 'contactGithub', 'contactDouyin']) {
+    for (const key of ['tagline', 'description', 'heroBadge', 'heroTitle', 'heroSubtitle', 'announcement', 'footerNote', 'icp', 'contactEmail', 'contactGithub', 'contactDouyin', 'contactDouyinUrl', 'contactQq']) {
       assert.equal(cleared.json.settings[key], '', key);
     }
     assert.equal(cleared.json.settings.siteName, '我的软件站', 'siteName is required (1..40) and stays');
@@ -128,6 +136,8 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
         contactEmail: 'a'.repeat(60) + '@' + 'b'.repeat(47) + '.example.com',
         contactGithub: 'G'.repeat(39),
         contactDouyin: '9'.repeat(40),
+        contactDouyinUrl: 'https://www.douyin.com/user/' + 'a'.repeat(272),
+        contactQq: '9'.repeat(12),
       },
     });
     assert.equal(maxed.status, 200, maxed.text);
@@ -136,6 +146,8 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
     assert.equal(maxed.json.settings.contactEmail.length, 120);
     assert.equal(maxed.json.settings.contactGithub.length, 39);
     assert.equal(maxed.json.settings.contactDouyin.length, 40);
+    assert.equal(maxed.json.settings.contactQq.length, 12);
+    assert.equal(maxed.json.settings.contactDouyinUrl.length, 300);
     // ...and the persisted row round-trips.
     assert.equal((await request(t, 'GET', '/api/site')).json.settings.contactEmail, maxed.json.settings.contactEmail);
   });
@@ -173,7 +185,7 @@ test('settings validation: per-field limits/types, invalid email, atomic failure
       { contactGithub: '-bad-start' },
       { contactGithub: 'bad-end-' },
       { contactGithub: 'bad name' },
-      { contactGithub: 'https://github.com/qiutongproject' },
+      { contactGithub: 'https://github.com/someone' },
       { contactGithub: '用户' },
       { contactGithub: 42 },
       { contactGithub: null },
@@ -183,6 +195,20 @@ test('settings validation: per-field limits/types, invalid email, atomic failure
       { contactDouyin: '抖音号' },
       { contactDouyin: 42 },
       { contactDouyin: null },
+      { contactQq: '1234' },
+      { contactQq: '0123456' },
+      { contactQq: '12345a' },
+      { contactQq: '1234567890123' },
+      { contactQq: 42 },
+      { contactQq: null },
+      { contactDouyinUrl: 'http://www.douyin.com/user/x' },
+      { contactDouyinUrl: 'https://example.com/user/x' },
+      { contactDouyinUrl: 'https://www.douyin.com' },
+      { contactDouyinUrl: 'https://www.douyin.com/' },
+      { contactDouyinUrl: 'javascript:alert(1)' },
+      { contactDouyinUrl: 'https://www.douyin.com/user/' + 'a'.repeat(273) },
+      { contactDouyinUrl: 42 },
+      { contactDouyinUrl: null },
     ];
     let index = 0;
     for (const patch of invalid) {

@@ -117,6 +117,10 @@ export function SettingsPage() {
       setFormError('联系邮箱格式不正确，请检查或留空。');
       return;
     }
+    if (form.contactQq.trim() && !/^[1-9][0-9]{4,11}$/.test(form.contactQq.trim())) {
+      setFormError('QQ 号格式不正确，应为 5–12 位数字且不能以 0 开头。');
+      return;
+    }
     if (
       form.contactGithub.trim() &&
       !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(form.contactGithub.trim())
@@ -126,6 +130,15 @@ export function SettingsPage() {
     }
     if (form.contactDouyin.trim() && !/^[A-Za-z0-9_.-]{1,40}$/.test(form.contactDouyin.trim())) {
       setFormError('抖音号格式不正确，仅支持字母、数字、下划线、点号和连字符。');
+      return;
+    }
+    if (
+      form.contactDouyinUrl.trim() &&
+      !/^https:\/\/(?:(?:www|v)\.)?douyin\.com\/\S+$|^https:\/\/www\.iesdouyin\.com\/\S+$/i.test(
+        form.contactDouyinUrl.trim(),
+      )
+    ) {
+      setFormError('抖音主页链接格式不正确，需为 douyin.com 或 iesdouyin.com 的 https 链接。');
       return;
     }
     setSaving(true);
@@ -315,6 +328,26 @@ export function SettingsPage() {
                 </label>
                 <label className="field">
                   <span className="field__label-row">
+                    <span className="field__label">QQ 号</span>
+                    <span className="field__count">{form.contactQq.length}/12</span>
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={form.contactQq}
+                    onChange={(event) => update('contactQq', event.target.value)}
+                    placeholder="例如：123456789（可选）"
+                    maxLength={12}
+                    inputMode="numeric"
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                  <span className="field__hint">
+                    显示为「QQ：QQ号」；点击通过 QQ 官方协议直达 QQ 资料卡（需已安装并登录 QQ）。
+                  </span>
+                </label>
+                <label className="field">
+                  <span className="field__label-row">
                     <span className="field__label">站长 GitHub</span>
                     <span className="field__count">{form.contactGithub.length}/39</span>
                   </span>
@@ -350,7 +383,28 @@ export function SettingsPage() {
                     autoCorrect="off"
                   />
                   <span className="field__hint">
-                    填写抖音号后，会以「抖音：抖音号」显示在页脚「联系」栏，点击打开抖音搜索。
+                    显示为「抖音：抖音号」。未填写下方主页链接时，点击会打开抖音搜索；填写主页链接后点击直达主页。
+                  </span>
+                </label>
+                <label className="field">
+                  <span className="field__label-row">
+                    <span className="field__label">抖音主页链接</span>
+                    <span className="field__count">{form.contactDouyinUrl.length}/300</span>
+                  </span>
+                  <input
+                    type="url"
+                    className="input"
+                    value={form.contactDouyinUrl}
+                    onChange={(event) => update('contactDouyinUrl', event.target.value)}
+                    placeholder="https://www.douyin.com/user/...（可选）"
+                    maxLength={300}
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                  />
+                  <span className="field__hint">
+                    填写后点击页脚「抖音」直接打开你的抖音主页；支持 douyin.com / v.douyin.com / iesdouyin.com 的 https
+                    链接。留空时按抖音号打开搜索。
                   </span>
                 </label>
                 <label className="field">

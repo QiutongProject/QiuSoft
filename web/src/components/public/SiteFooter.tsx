@@ -1,13 +1,35 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Mail, Music2, Search } from 'lucide-react';
-import { SiGithub } from 'react-icons/si';
+import { SiGithub, SiQq } from 'react-icons/si';
 import { Logo } from '../ui/Logo';
 import { useSite } from '../../context/SiteContext';
+
+/**
+ * QQ 资料卡直达：
+ * - 桌面端使用 QQ 官方协议 tencent://ContactInfo（打开 Q 资料卡，需已安装并登录 QQ）
+ * - 移动端使用 QQ 官方协议 mqqapi://card/show_pslcard（打开手机 QQ 资料卡）
+ */
+function qqProfileUrl(qq: string): string {
+  const uin = encodeURIComponent(qq);
+  const mobile =
+    typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  return mobile
+    ? `mqqapi://card/show_pslcard?card_type=person&uin=${uin}&version=1&src_type=intweb&source=qrcode`
+    : `tencent://ContactInfo/?subcmd=ViewInfo&puin=0&uin=${uin}`;
+}
 
 export function SiteFooter({ onOpenSearch }: { onOpenSearch: () => void }) {
   const { settings } = useSite();
   const year = new Date().getFullYear();
-  const hasContact = Boolean(settings.contactEmail || settings.contactGithub || settings.contactDouyin);
+  const qqHref = settings.contactQq ? qqProfileUrl(settings.contactQq) : '';
+  // Prefer the configured direct profile/homepage link; fall back to Douyin search by ID.
+  const douyinHref =
+    settings.contactDouyinUrl ||
+    (settings.contactDouyin
+      ? `https://www.douyin.com/search/${encodeURIComponent(settings.contactDouyin)}?type=user`
+      : '');
+  const douyinLabel = settings.contactDouyin ? `抖音：${settings.contactDouyin}` : '抖音主页';
+  const hasContact = Boolean(settings.contactEmail || settings.contactGithub || douyinHref || qqHref);
 
   return (
     <footer className="site-footer">
@@ -41,6 +63,17 @@ export function SiteFooter({ onOpenSearch }: { onOpenSearch: () => void }) {
                   {settings.contactEmail}
                 </a>
               ) : null}
+              {settings.contactQq && qqHref ? (
+                <a
+                  href={qqHref}
+                  title="打开 QQ 资料卡（需已安装并登录 QQ）"
+                  aria-label={`QQ：${settings.contactQq}（打开 QQ 资料卡）`}
+                >
+                  <SiQq size={13} aria-hidden="true" />
+                  <span>QQ：{settings.contactQq}</span>
+                  <ArrowUpRight size={12} aria-hidden="true" />
+                </a>
+              ) : null}
               {settings.contactGithub ? (
                 <a
                   href={`https://github.com/${encodeURIComponent(settings.contactGithub)}`}
@@ -52,14 +85,10 @@ export function SiteFooter({ onOpenSearch }: { onOpenSearch: () => void }) {
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </a>
               ) : null}
-              {settings.contactDouyin ? (
-                <a
-                  href={`https://www.douyin.com/search/${encodeURIComponent(settings.contactDouyin)}?type=user`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+              {douyinHref ? (
+                <a href={douyinHref} target="_blank" rel="noopener noreferrer">
                   <Music2 size={13} aria-hidden="true" />
-                  <span>抖音：{settings.contactDouyin}</span>
+                  <span>{douyinLabel}</span>
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </a>
               ) : null}
