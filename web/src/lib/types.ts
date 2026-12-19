@@ -14,6 +14,8 @@ export interface SiteSettings {
   footerNote: string;
   icp: string;
   contactEmail: string;
+  contactGithub: string;
+  contactDouyin: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -28,6 +30,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   footerNote: '用心打磨的软件，值得被认真下载。',
   icp: '',
   contactEmail: '',
+  contactGithub: '',
+  contactDouyin: '',
 };
 
 export interface Asset {

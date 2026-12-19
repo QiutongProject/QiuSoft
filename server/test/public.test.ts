@@ -16,6 +16,8 @@ const DEFAULT_SETTINGS = {
   footerNote: '用心打磨的软件，值得被认真下载。',
   icp: '',
   contactEmail: '',
+  contactGithub: '',
+  contactDouyin: '',
 };
 
 function assertErrorEnvelope(body: any, code: string): void {

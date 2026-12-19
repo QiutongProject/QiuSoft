@@ -56,6 +56,8 @@ interface SiteSettings {
   footerNote: string;     // 0..200, default "用心打磨的软件，值得被认真下载。"
   icp: string;            // 0..80, optional filing number, empty = hidden
   contactEmail: string;   // 0..120, valid email or empty
+  contactGithub: string;  // 0..39, GitHub username (letters/digits/hyphens, no leading/trailing hyphen) or empty
+  contactDouyin: string;  // 0..40, Douyin ID (letters/digits/underscore/dot/hyphen) or empty
 }
 ```
 
@@ -69,6 +71,8 @@ Defaults for other fields:
 - `footerNote`: `"用心打磨的软件，值得被认真下载。"`
 - `icp`: `""`
 - `contactEmail`: `""`
+- `contactGithub`: `""`
+- `contactDouyin`: `""`
 - `siteName`: `"QiuSoft"`
 
 ### Asset
@@ -468,7 +472,8 @@ computed incrementally by the admin browser while uploading):
 
 ### `PUT /api/admin/settings`
 Body: partial `SiteSettings`. Unknown keys ignored; provided values validated per field
-(contactEmail must be a valid email or empty). → `{ settings: SiteSettings }`
+(`contactEmail` must be a valid email or empty; `contactGithub` must be a GitHub username or empty;
+`contactDouyin` must be a Douyin ID or empty). → `{ settings: SiteSettings }`
 
 ### `GET /api/admin/stats`
 ```ts

@@ -117,6 +117,17 @@ export function SettingsPage() {
       setFormError('联系邮箱格式不正确，请检查或留空。');
       return;
     }
+    if (
+      form.contactGithub.trim() &&
+      !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(form.contactGithub.trim())
+    ) {
+      setFormError('GitHub 用户名格式不正确，仅支持字母、数字和连字符，且不能以连字符开头或结尾。');
+      return;
+    }
+    if (form.contactDouyin.trim() && !/^[A-Za-z0-9_.-]{1,40}$/.test(form.contactDouyin.trim())) {
+      setFormError('抖音号格式不正确，仅支持字母、数字、下划线、点号和连字符。');
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -300,7 +311,47 @@ export function SettingsPage() {
                     maxLength={120}
                     spellCheck={false}
                   />
-                  <span className="field__hint">留空时，页脚和下载页不会显示联系入口。</span>
+                  <span className="field__hint">留空时，页脚与下载页不会显示邮箱联系入口。</span>
+                </label>
+                <label className="field">
+                  <span className="field__label-row">
+                    <span className="field__label">站长 GitHub</span>
+                    <span className="field__count">{form.contactGithub.length}/39</span>
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={form.contactGithub}
+                    onChange={(event) => update('contactGithub', event.target.value)}
+                    placeholder="yourname（可选）"
+                    maxLength={39}
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                  />
+                  <span className="field__hint">
+                    填写 GitHub 用户名（不含 @ 或链接），会以「站长GitHub：用户名」显示在页脚「联系」栏并链接到主页。
+                  </span>
+                </label>
+                <label className="field">
+                  <span className="field__label-row">
+                    <span className="field__label">抖音号</span>
+                    <span className="field__count">{form.contactDouyin.length}/40</span>
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={form.contactDouyin}
+                    onChange={(event) => update('contactDouyin', event.target.value)}
+                    placeholder="例如：123456789（可选）"
+                    maxLength={40}
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                  />
+                  <span className="field__hint">
+                    填写抖音号后，会以「抖音：抖音号」显示在页脚「联系」栏，点击打开抖音搜索。
+                  </span>
                 </label>
                 <label className="field">
                   <span className="field__label-row">

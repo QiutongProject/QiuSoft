@@ -40,6 +40,8 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
       footerNote: '用心打磨的软件，值得被认真下载。',
       icp: '',
       contactEmail: '',
+      contactGithub: '',
+      contactDouyin: '',
     });
 
     // Empty patch is a no-op success.
@@ -54,6 +56,8 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
       heroTitle: '把好软件放在一起',
       announcement: '  周末维护通知：周六凌晨 2 点例行升级  ',
       contactEmail: '  hello@example.com  ',
+      contactGithub: '  qiutongproject  ',
+      contactDouyin: ' 28515199020 ',
       icp: ' 京ICP备00000000号-1 ',
       unknownKey: 'ignored',
       anotherUnknown: { nested: true },
@@ -67,6 +71,8 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
     assert.equal(s.heroTitle, '把好软件放在一起');
     assert.equal(s.announcement, '周末维护通知：周六凌晨 2 点例行升级');
     assert.equal(s.contactEmail, 'hello@example.com');
+    assert.equal(s.contactGithub, 'qiutongproject');
+    assert.equal(s.contactDouyin, '28515199020');
     assert.equal(s.icp, '京ICP备00000000号-1');
     // Unspecified fields unchanged; unknown keys never leak into settings.
     assert.equal(s.description, defaults.description);
@@ -83,10 +89,22 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
 
     // Clearing optional fields to empty strings is allowed.
     const cleared = await adminRequest(t, client, 'PUT', '/api/admin/settings', {
-      body: { tagline: '', description: '', heroBadge: '', heroTitle: '', heroSubtitle: '', announcement: '', footerNote: '', icp: '', contactEmail: '' },
+      body: {
+        tagline: '',
+        description: '',
+        heroBadge: '',
+        heroTitle: '',
+        heroSubtitle: '',
+        announcement: '',
+        footerNote: '',
+        icp: '',
+        contactEmail: '',
+        contactGithub: '',
+        contactDouyin: '',
+      },
     });
     assert.equal(cleared.status, 200);
-    for (const key of ['tagline', 'description', 'heroBadge', 'heroTitle', 'heroSubtitle', 'announcement', 'footerNote', 'icp', 'contactEmail']) {
+    for (const key of ['tagline', 'description', 'heroBadge', 'heroTitle', 'heroSubtitle', 'announcement', 'footerNote', 'icp', 'contactEmail', 'contactGithub', 'contactDouyin']) {
       assert.equal(cleared.json.settings[key], '', key);
     }
     assert.equal(cleared.json.settings.siteName, '我的软件站', 'siteName is required (1..40) and stays');
@@ -108,12 +126,16 @@ test('settings: defaults, partial update, trimming, unknown keys ignored, persis
         footerNote: 'F'.repeat(200),
         icp: 'I'.repeat(80),
         contactEmail: 'a'.repeat(60) + '@' + 'b'.repeat(47) + '.example.com',
+        contactGithub: 'G'.repeat(39),
+        contactDouyin: '9'.repeat(40),
       },
     });
     assert.equal(maxed.status, 200, maxed.text);
     assert.equal(maxed.json.settings.siteName.length, 40);
     assert.equal(maxed.json.settings.description.length, 300);
     assert.equal(maxed.json.settings.contactEmail.length, 120);
+    assert.equal(maxed.json.settings.contactGithub.length, 39);
+    assert.equal(maxed.json.settings.contactDouyin.length, 40);
     // ...and the persisted row round-trips.
     assert.equal((await request(t, 'GET', '/api/site')).json.settings.contactEmail, maxed.json.settings.contactEmail);
   });
@@ -147,6 +169,20 @@ test('settings validation: per-field limits/types, invalid email, atomic failure
       { contactEmail: 'a@' + 'b'.repeat(120) + '.com' },
       { contactEmail: 42 },
       { contactEmail: null },
+      { contactGithub: 'G'.repeat(40) },
+      { contactGithub: '-bad-start' },
+      { contactGithub: 'bad-end-' },
+      { contactGithub: 'bad name' },
+      { contactGithub: 'https://github.com/qiutongproject' },
+      { contactGithub: '用户' },
+      { contactGithub: 42 },
+      { contactGithub: null },
+      { contactDouyin: '9'.repeat(41) },
+      { contactDouyin: 'bad id' },
+      { contactDouyin: 'https://www.douyin.com/user/x' },
+      { contactDouyin: '抖音号' },
+      { contactDouyin: 42 },
+      { contactDouyin: null },
     ];
     let index = 0;
     for (const patch of invalid) {

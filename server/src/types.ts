@@ -24,6 +24,8 @@ export interface SiteSettings {
   footerNote: string;
   icp: string;
   contactEmail: string;
+  contactGithub: string;
+  contactDouyin: string;
 }
 
 export const DEFAULT_SETTINGS: Readonly<SiteSettings> = Object.freeze({
@@ -37,6 +39,8 @@ export const DEFAULT_SETTINGS: Readonly<SiteSettings> = Object.freeze({
   footerNote: '用心打磨的软件，值得被认真下载。',
   icp: '',
   contactEmail: '',
+  contactGithub: '',
+  contactDouyin: '',
 });
 
 export const SETTINGS_KEYS = [
@@ -50,6 +54,8 @@ export const SETTINGS_KEYS = [
   'footerNote',
   'icp',
   'contactEmail',
+  'contactGithub',
+  'contactDouyin',
 ] as const;
 
 export const SETTINGS_LIMITS: Readonly<Record<keyof SiteSettings, { min: number; max: number }>> = Object.freeze({
@@ -63,6 +69,8 @@ export const SETTINGS_LIMITS: Readonly<Record<keyof SiteSettings, { min: number;
   footerNote: { min: 0, max: 200 },
   icp: { min: 0, max: 80 },
   contactEmail: { min: 0, max: 120 },
+  contactGithub: { min: 0, max: 39 },
+  contactDouyin: { min: 0, max: 40 },
 });
 
 export interface Asset {

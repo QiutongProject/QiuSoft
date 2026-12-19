@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Mail, Search } from 'lucide-react';
+import { ArrowUpRight, Mail, Music2, Search } from 'lucide-react';
+import { SiGithub } from 'react-icons/si';
 import { Logo } from '../ui/Logo';
 import { useSite } from '../../context/SiteContext';
 
 export function SiteFooter({ onOpenSearch }: { onOpenSearch: () => void }) {
   const { settings } = useSite();
   const year = new Date().getFullYear();
+  const hasContact = Boolean(settings.contactEmail || settings.contactGithub || settings.contactDouyin);
 
   return (
     <footer className="site-footer">
@@ -38,9 +40,30 @@ export function SiteFooter({ onOpenSearch }: { onOpenSearch: () => void }) {
                   <Mail size={13} aria-hidden="true" />
                   {settings.contactEmail}
                 </a>
-              ) : (
-                <span className="site-footer__muted">暂未填写联系方式</span>
-              )}
+              ) : null}
+              {settings.contactGithub ? (
+                <a
+                  href={`https://github.com/${encodeURIComponent(settings.contactGithub)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <SiGithub size={13} aria-hidden="true" />
+                  <span>站长GitHub：{settings.contactGithub}</span>
+                  <ArrowUpRight size={12} aria-hidden="true" />
+                </a>
+              ) : null}
+              {settings.contactDouyin ? (
+                <a
+                  href={`https://www.douyin.com/search/${encodeURIComponent(settings.contactDouyin)}?type=user`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Music2 size={13} aria-hidden="true" />
+                  <span>抖音：{settings.contactDouyin}</span>
+                  <ArrowUpRight size={12} aria-hidden="true" />
+                </a>
+              ) : null}
+              {!hasContact ? <span className="site-footer__muted">暂未填写联系方式</span> : null}
               {settings.icp ? (
                 <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
                   {settings.icp}

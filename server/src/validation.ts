@@ -27,6 +27,10 @@ const MEDIA_PATH_RE = new RegExp(`^/api/media/(${UUID_V4})$`, 'i');
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EMAIL_RE =
   /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+// GitHub usernames: 1-39 chars, letters/digits/hyphens, may not start or end with a hyphen.
+const GITHUB_USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+// Douyin ID (抖音号): letters, digits, underscore, dot or hyphen, 1-40 chars.
+const DOUYIN_ID_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 
 const SETTINGS_LABELS: Record<keyof SiteSettings, string> = {
   siteName: '站点名称',
@@ -39,6 +43,8 @@ const SETTINGS_LABELS: Record<keyof SiteSettings, string> = {
   footerNote: '页脚文案',
   icp: '备案号',
   contactEmail: '联系邮箱',
+  contactGithub: '站长 GitHub',
+  contactDouyin: '抖音号',
 };
 
 /* ------------------------------------------------------------------ */
@@ -462,6 +468,12 @@ export function parseSettingsPatch(body: unknown): Partial<SiteSettings> {
     if (s.length > limits.max) throw validationError(`${label}不能超过 ${limits.max} 个字符`, key);
     if (key === 'contactEmail' && s !== '' && !isValidEmail(s)) {
       throw validationError('联系邮箱格式不正确', key);
+    }
+    if (key === 'contactGithub' && s !== '' && !GITHUB_USERNAME_RE.test(s)) {
+      throw validationError('GitHub 用户名格式不正确（仅支持字母、数字和连字符，且不能以连字符开头或结尾）', key);
+    }
+    if (key === 'contactDouyin' && s !== '' && !DOUYIN_ID_RE.test(s)) {
+      throw validationError('抖音号格式不正确（仅支持字母、数字、下划线、点号和连字符）', key);
     }
     out[key] = s;
   }
