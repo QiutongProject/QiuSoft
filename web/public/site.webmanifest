@@ -1,0 +1,17 @@
+{
+  "name": "QiuSoft 软件发布站",
+  "short_name": "QiuSoft",
+  "description": "好软件，值得被认真下载。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f3ee",
+  "theme_color": "#11130f",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

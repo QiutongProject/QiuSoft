@@ -1,0 +1,41 @@
+[Unit]
+Description=QiuSoft software publishing & download site
+Documentation=https://fly117.top
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/opt/softdock
+# Root-owned env file; read by systemd before dropping privileges.
+EnvironmentFile=/opt/softdock/.env
+ExecStart=/usr/local/bin/node /opt/softdock/current/server/index.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=softdock
+UMask=0027
+
+# Hardening: the service only needs to write inside its data directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/softdock/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# AF_NETLINK is required by os.networkInterfaces()/getifaddrs(); the OSS SDK's
+# HTTP stack calls it during startup. Without it Node aborts with EAFNOSUPPORT.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

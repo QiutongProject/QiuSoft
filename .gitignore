@@ -1,0 +1,15 @@
+node_modules/
+dist/
+data/
+output/
+*.local
+.env
+.env.*
+!.env.example
+credentials*.txt
+.DS_Store
+Thumbs.db
+*.log
+.pnpm-store/
+coverage/
+.qa/

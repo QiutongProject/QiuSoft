@@ -1,0 +1,41 @@
+{
+  "name": "softdock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QiuSoft — a modern, extensible software publishing and download site framework.",
+  "license": "MIT",
+  "author": "QiutongProject",
+  "homepage": "https://fly117.top",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qiutongproject/QiuSoft.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qiutongproject/QiuSoft/issues"
+  },
+  "keywords": [
+    "qiusoft",
+    "software-download",
+    "release-platform",
+    "self-hosted",
+    "react",
+    "express",
+    "sqlite",
+    "aliyun-oss",
+    "typescript"
+  ],
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @softdock/web dev",
+    "dev:server": "pnpm --filter @softdock/server dev",
+    "build": "pnpm --filter @softdock/server build && pnpm --filter @softdock/web build",
+    "build:server": "pnpm --filter @softdock/server build",
+    "build:web": "pnpm --filter @softdock/web build",
+    "start": "pnpm --filter @softdock/server start",
+    "test:server": "pnpm --filter @softdock/server test",
+    "typecheck": "pnpm --filter @softdock/web typecheck"
+  }
+}
