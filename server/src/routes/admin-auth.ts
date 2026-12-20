@@ -108,7 +108,11 @@ export function createAdminAuthRouter(ctx: AppContext, throttle: LoginThrottle):
       user: { username: auth.admin.username },
       csrfToken: auth.session.csrf_token,
       limits,
-      oss: { enabled: config.ossEnabled },
+      oss: {
+        enabled: config.ossEnabled,
+        // APK objects can only be downloaded through a custom OSS domain.
+        apkEnabled: config.ossEnabled && config.ossCustomDomain !== null,
+      },
     });
   });
 

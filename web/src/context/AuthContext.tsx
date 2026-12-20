@@ -17,6 +17,8 @@ interface AuthContextValue {
   limits: AuthLimits;
   /** True when the server has OSS configured and the OSS source option should be shown. */
   ossEnabled: boolean;
+  /** True when OSS has a custom download domain configured, so APKs may also be uploaded to OSS. */
+  ossApkEnabled: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -30,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [limits, setLimits] = useState<AuthLimits>(DEFAULT_LIMITS);
   const [ossEnabled, setOssEnabled] = useState(false);
+  const [ossApkEnabled, setOssApkEnabled] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -42,10 +45,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setCsrfToken(data.csrfToken);
           if (data.limits) setLimits(data.limits);
           setOssEnabled(Boolean(data.oss?.enabled));
+          setOssApkEnabled(Boolean(data.oss?.enabled && data.oss?.apkEnabled));
         } else {
           setUser(null);
           setCsrfToken('');
           setOssEnabled(false);
+          setOssApkEnabled(false);
         }
       })
       .catch(() => {
@@ -53,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setCsrfToken('');
           setOssEnabled(false);
+          setOssApkEnabled(false);
         }
       })
       .finally(() => {
@@ -68,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setCsrfToken('');
       setOssEnabled(false);
+      setOssApkEnabled(false);
     };
     window.addEventListener('softdock:unauthorized', onUnauthorized);
     return () => window.removeEventListener('softdock:unauthorized', onUnauthorized);
@@ -82,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const session = await adminApi.session();
       if (session.limits) setLimits(session.limits);
       setOssEnabled(Boolean(session.oss?.enabled));
+      setOssApkEnabled(Boolean(session.oss?.enabled && session.oss?.apkEnabled));
     } catch {
       /* ignore */
     }
@@ -96,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setCsrfToken('');
       setOssEnabled(false);
+      setOssApkEnabled(false);
     }
   }, []);
 
@@ -106,10 +115,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       limits,
       ossEnabled,
+      ossApkEnabled,
       login,
       logout,
     }),
-    [loading, user, limits, ossEnabled, login, logout],
+    [loading, user, limits, ossEnabled, ossApkEnabled, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

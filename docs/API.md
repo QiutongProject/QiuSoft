@@ -264,7 +264,7 @@ Rate limited → 429 `TOO_MANY_ATTEMPTS`.
 
 ### `GET /api/admin/session`
 Always 200:
-- Authenticated: `{ authenticated: true, user: { username }, csrfToken, limits: { maxUploadMb, maxImageMb }, oss: { enabled: boolean } }`
+- Authenticated: `{ authenticated: true, user: { username }, csrfToken, limits: { maxUploadMb, maxImageMb }, oss: { enabled: boolean, apkEnabled: boolean } }`
 - Otherwise: `{ authenticated: false }`
 
 `oss.enabled` is true iff `OSS_REGION`, `OSS_BUCKET`, `OSS_ACCESS_KEY_ID` and
@@ -418,9 +418,16 @@ Feature is enabled iff all four required variables are non-empty:
 | `OSS_BUCKET` | yes | — | e.g. `qiusoft-releases-example` |
 | `OSS_ACCESS_KEY_ID` | yes | — | RAM sub-account AccessKey ID (OSS-only policy) |
 | `OSS_ACCESS_KEY_SECRET` | yes | — | RAM sub-account AccessKey Secret |
-| `OSS_ENDPOINT` | no | `oss-<region>.aliyuncs.com` | OSS endpoint host |
+| `OSS_ENDPOINT` | no | `oss-<region>.aliyuncs.com` | OSS endpoint host (uploads, HEAD, DELETE) |
+| `OSS_CUSTOM_DOMAIN` | no | — | optional CNAME host bound to the bucket (e.g. `oss.example.com`; no scheme/path/port). When set, download GET URLs are signed for this host (ali-oss `cname` mode) and `.apk` objects are allowed in OSS; `oss.apkEnabled` becomes true. The custom domain needs working DNS + HTTPS before enabling |
 | `OSS_UPLOAD_TTL_SECONDS` | no | `1800` | lifetime of presigned upload URLs |
 | `OSS_DOWNLOAD_TTL_SECONDS` | no | `300` | lifetime of presigned download URLs |
+
+When `OSS_CUSTOM_DOMAIN` is set, `GET /api/download/:assetId` for OSS assets returns a 302
+whose `Location` is a short-lived signed URL on the custom domain (e.g.
+`https://oss.fly117.top/releases/<appId>/<uploadId>.apk?...`); non-APK OSS assets use the
+same custom domain while it is configured. Uploads (`PUT`), `complete` HEAD checks and
+DELETE cleanup keep using `OSS_ENDPOINT`.
 
 Secrets only come from the server environment (production `/opt/softdock/.env`,
 `root:root 600`); they are never logged, returned by any API or shipped to the browser.
@@ -431,7 +438,7 @@ The bucket must be private, and its CORS rules must allow the site origin(s) wit
 Requires auth + CSRF + Origin. Body `{ appId, fileName, size }`:
 - `appId`: existing app id → otherwise 404 `APP_NOT_FOUND`.
 - `fileName`: 1..255 chars (base name used for display; not used as the object key).
-  - **APK rejected**: a name ending in `.apk` (case-insensitive) → 400 `VALIDATION_ERROR` (`details.field = "fileName"`), message asks to use local upload（「上传安装包」）. AliCloud OSS forbids distributing APK objects through the default `*.aliyuncs.com` endpoint (`ApkDownloadForbidden`), even with signed URLs/Range; no pending row is inserted and nothing is signed. `.exe` and other extensions are unaffected.
+  - **APK handling**: AliCloud OSS forbids distributing APK objects through the default `*.aliyuncs.com` endpoint (`ApkDownloadForbidden`), even with signed URLs/Range. A name ending in `.apk` (case-insensitive) is therefore rejected with 400 `VALIDATION_ERROR` (`details.field = "fileName"`, message asks to use local upload「上传安装包」) **unless `OSS_CUSTOM_DOMAIN` is configured**. With a custom download domain configured, APK tickets are issued normally and the signed GET URL uses the custom domain. Rejections insert no pending row and sign nothing. `.exe` and other extensions are always unaffected.
 - `size`: integer bytes, `1 .. MAX_UPLOAD_MB * 1024 * 1024` → too large 413 `FILE_TOO_LARGE`.
 - Creates a pending `oss_uploads` row and chooses the object key
   `releases/<appId>/<uploadId><ext>` (`ext` = sanitized lowercase extension, max 16 chars,

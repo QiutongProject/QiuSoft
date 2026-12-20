@@ -137,6 +137,8 @@ export interface OssUpload {
 
 export interface OssStatus {
   enabled: boolean;
+  /** True when a custom OSS download domain is configured, so APKs can use OSS too. */
+  apkEnabled?: boolean;
 }
 
 export interface UpdateItem {

@@ -53,10 +53,14 @@ export function createAdminOssRouter(ctx: AppContext): Router {
     const originalName = sanitizeOriginalName(rawName, 255);
     if (!originalName) throw validationError('文件名无效', 'fileName');
     // AliCloud OSS forbids distributing APK objects through the default
-    // *.aliyuncs.com endpoint (ApkDownloadForbidden); a custom CNAME domain is
-    // required for APK distribution. Keep APKs on first-party local storage.
-    if (/\.apk$/i.test(originalName)) {
-      throw validationError('阿里云 OSS 默认域名不支持分发 APK 文件，请改用「上传安装包」（本地存储）。', 'fileName');
+    // *.aliyuncs.com endpoint (ApkDownloadForbidden). APKs may use OSS only
+    // when a custom download domain (OSS_CUSTOM_DOMAIN) is configured; otherwise
+    // keep them on first-party local storage.
+    if (/\.apk$/i.test(originalName) && !ctx.config.ossCustomDomain) {
+      throw validationError(
+        '阿里云 OSS 默认域名不支持分发 APK 文件，请改用「上传安装包」（本地存储），或配置 OSS_CUSTOM_DOMAIN 绑定自定义域名后再使用 OSS。',
+        'fileName',
+      );
     }
 
     if (typeof size !== 'number' || !Number.isFinite(size) || !Number.isInteger(size)) {

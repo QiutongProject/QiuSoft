@@ -79,6 +79,22 @@ export function createAliOssTransport(config: Config): OssTransport {
     secure: true,
     timeout: OSS_HTTP_TIMEOUT_MS,
   });
+  // Downloads may use a custom domain (CNAME) bound to the bucket. `cname: true`
+  // makes ali-oss put the custom host in the URL while keeping the canonical
+  // resource `/bucket/object` in the signature. Uploads/HEAD/DELETE keep using
+  // the default endpoint so enabling a domain never affects admin uploads.
+  const downloadClient = config.ossCustomDomain
+    ? new OSS({
+        region: config.ossRegion,
+        accessKeyId: config.ossAccessKeyId,
+        accessKeySecret: config.ossAccessKeySecret,
+        bucket: config.ossBucket,
+        endpoint: config.ossCustomDomain,
+        cname: true,
+        secure: true,
+        timeout: OSS_HTTP_TIMEOUT_MS,
+      })
+    : client;
 
   return {
     async signPutUrl(objectKey, { contentType, expiresSeconds }) {
@@ -94,7 +110,7 @@ export function createAliOssTransport(config: Config): OssTransport {
     async signGetUrl(objectKey, { filename, expiresSeconds }) {
       const disposition = buildAttachmentDisposition(filename);
       return String(
-        client.signatureUrl(objectKey, {
+        downloadClient.signatureUrl(objectKey, {
           expires: expiresSeconds,
           response: { 'content-disposition': disposition },
         }),

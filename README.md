@@ -49,13 +49,13 @@ QiuSoft 是一个**现代、可扩展的软件发布与下载网站框架**：�
 - **概览**：已发布软件、累计下载、版本总数、存储占用，近 7 天下载趋势，发布清单进度，最近编辑的软件。
 - **软件管理**：搜索、按状态（全部 / 已发布 / 草稿）筛选、编辑、查看下载页、管理版本、删除确认。
 - **软件编辑器**：名称与访问路径（自动生成 slug）、简介、分类、开发者、标签、Markdown 详细介绍、功能亮点、预览图（可上传或多链接）、图标上传、官网、许可证、草稿/已发布、精选开关；右侧实时显示公开地址。
-- **版本与安装包**：新增/编辑/删除版本；正式版 / 测试版通道；版本号唯一校验；更新说明 Markdown；每个版本最多 20 个下载资源，支持三种来源：**本地上传**（单文件默认最大 2 GB，带上传进度、自动计算大小与 SHA-256）、**阿里云 OSS 直传**（浏览器用后端签发的临时签名直传 OSS，不经过本站服务器；浏览器端分块计算 SHA-256，Bucket 保持私有；下载由后端返回短时签名 302 链接；删除/替换版本时同步清理 OSS 对象；**注意：阿里云禁止通过 OSS 默认域名分发 APK**，`.apk` 请使用本地上传，后台与服务端都会拦截并提示）或**外部链接**；编辑版本时可保留已有上传文件而无需重新上传。OSS 是否显示由服务端 `OSS_*` 环境变量决定，未配置时自动隐藏。
+- **版本与安装包**：新增/编辑/删除版本；正式版 / 测试版通道；版本号唯一校验；更新说明 Markdown；每个版本最多 20 个下载资源，支持三种来源：**本地上传**（单文件默认最大 2 GB，带上传进度、自动计算大小与 SHA-256）、**阿里云 OSS 直传**（浏览器用后端签发的临时签名直传 OSS，不经过本站服务器；浏览器端分块计算 SHA-256，Bucket 保持私有；下载由后端返回短时签名 302 链接；删除/替换版本时同步清理 OSS 对象；**注意：阿里云禁止通过 OSS 默认域名分发 APK**；配置 `OSS_CUSTOM_DOMAIN`（绑定 Bucket 的自定义下载域名，如 `oss.fly117.top`）后 APK 可正常使用 OSS，未配置时 `.apk` 只能本地上传，后台与服务端都会拦截并提示）或**外部链接**；编辑版本时可保留已有上传文件而无需重新上传。OSS 是否显示由服务端 `OSS_*` 环境变量决定，未配置时自动隐藏。
 - **站点设置**：站点名称、标语、描述、联系邮箱、QQ 号、站长 GitHub、抖音号、抖音主页链接、备案号、页脚寄语、顶部公告、首页徽标/主标题/副标题，带实时预览；账号密码修改。联系方式显示在页脚「联系」栏：GitHub 链接到主页；抖音优先使用「抖音主页链接」直达，未填时按抖音号搜索；QQ 点击通过 QQ 官方协议直达资料卡（桌面 `tencent://ContactInfo`，手机 `mqqapi://card/show_pslcard`）。
 - **扩展指南**：后台内置图文说明，列出数据模型、扩展点与示例代码。
 
 ### 安全与可靠性
 
-- 本地文件通过 `/api/download/:assetId` 以 `Content-Disposition: attachment` 流式下载；外部链接返回 `302` 并同样统计下载次数；OSS 文件先生成短时签名 URL（默认 300 秒）再 `302` 跳转，下载仍经过本站计数，OSS 对象键与 AccessKey 永不下发到浏览器。
+- 本地文件通过 `/api/download/:assetId` 以 `Content-Disposition: attachment` 流式下载；外部链接返回 `302` 并同样统计下载次数；OSS 文件先生成短时签名 URL（默认 300 秒）再 `302` 跳转，下载仍经过本站计数，OSS 对象键与 AccessKey 永不下发到浏览器。配置 `OSS_CUSTOM_DOMAIN` 后，OSS 下载签名 URL 使用该自定义域名（Bucket 需绑定 CNAME 并配置 HTTPS 证书）。
 - OSS 使用仅授权单个 Bucket 的 RAM 子账号 AccessKey，只保存在服务器 `/opt/softdock/.env`（`root:root 0600`），不写日志、不进代码、不返回给前端；Bucket 为私有 + 阻止公共访问，浏览器直传依赖限定站点的 CORS 规则。
 - 上传文件使用随机生成的文件名存储，不在 Web 根目录中执行；图片校验扩展名/MIME 与文件魔数，仅允许 PNG / JPEG / WebP / GIF / AVIF，拒绝 SVG / HTML。
 - 所有后台写操作要求会话 Cookie + `X-CSRF-Token` 请求头，并校验 `Origin`；JSON 请求体限制 1 MB。
@@ -218,6 +218,7 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 | `SESSION_TTL_DAYS` | `7` |
 | `MAX_UPLOAD_MB` / `MAX_IMAGE_MB` | `2048` / `8`（Nginx `client_max_body_size` 与之匹配；同时约束 OSS 单文件大小） |
 | `OSS_REGION` / `OSS_BUCKET` / `OSS_ENDPOINT` | `oss-cn-beijing` / `qiusoft-releases-example` / `oss-cn-beijing.aliyuncs.com` |
+| `OSS_CUSTOM_DOMAIN` | 可选，绑定 Bucket 的自定义下载域名（如 `oss.fly117.top`，需先完成 CNAME 与 HTTPS 证书）；配置后 OSS 下载使用该域名并允许 APK 使用 OSS |
 | `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` | 仅授权该 Bucket 的 RAM 子账号密钥（仅存于 `.env`，`0600`） |
 | `OSS_UPLOAD_TTL_SECONDS` / `OSS_DOWNLOAD_TTL_SECONDS` | `1800` / `300`（直传与下载签名 URL 有效期） |
 | `SEED_DEMO` | 生产**不要**启用 |
@@ -234,7 +235,7 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 - 后台：<https://fly117.top/admin>（已初始化管理员账号；管理员密码由站长保管；初始密码不再保存在服务器磁盘上）。
 - 内容：线上已有发布者通过后台发布的软件（本仓库不内置任何软件；演示截图中的虚构软件不进入生产数据库）。截至 2026-12-20 线上已有 6 款已发布软件：`xchat`、`tiktok`、`echo-musci`、`qiubrowser`、`inread`、`novelforge`。
 - 安装包存储：已启用阿里云 OSS（`qiusoft-releases-example`，华北2·北京，私有 Bucket + 阻止公共访问）；后台发布版本时可选择「阿里云 OSS」直传，也可继续使用本地上传或外部链接。
-- APK 与 OSS：阿里云禁止通过 OSS 默认域名（`*.aliyuncs.com`）分发 `.apk`（GET 返回 `ApkDownloadForbidden`，需绑定自定义 CNAME 域名）；因此 Echo-Musci 1.0.0 正式版 APK 与 Tiktok 48.3.3 APK 已迁至**本站本地存储**（SHA-256 与原文件一致），其余 APK 本就在本地；`InRead.exe`、`QiuBrowser` 安装包继续由 OSS 托管。后台与服务端现已拦截 `.apk` 的 OSS 上传并提示改用「上传安装包」。
+- APK 与 OSS：阿里云禁止通过 OSS 默认域名（`*.aliyuncs.com`）分发 `.apk`（GET 返回 `ApkDownloadForbidden`，需绑定自定义 CNAME 域名）。后端已支持 `OSS_CUSTOM_DOMAIN`：配置后 APK 可走 OSS，下载签名使用自定义域名；当前线上 APK 仍为本地存储，待自定义域名绑定完成后迁移。`InRead.exe`、`QiuBrowser` 安装包继续由 OSS 托管。
 - 网站地图：<https://fly117.top/sitemap.xml> 实时生成，当前已包含已发布软件（如 `/apps/novelforge`）；`robots.txt` 与页面 `<link rel="sitemap">` 已指向该地址，发布/下线/删除软件后自动生效。
 - AI / LLM 摘要：<https://fly117.top/llms.txt> 动态生成，包含站点说明、主要页面与已发布软件；与网站地图同样自动更新。
 - 服务器路径：`/opt/softdock/current`（当前版本）、`/opt/softdock/releases/`（历史版本，保留最近 5 个）、`/opt/softdock/data`（数据）。
@@ -246,7 +247,7 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 - 单机单进程部署：登录限流与在线会话吊销基于单个 Node 进程 + SQLite；不要对同一 `DATA_DIR` 启动多个实例。
 - 不支持断点续传 / Range 下载；本地大文件通过 Nginx 关闭请求/响应缓冲后直接流式转发；OSS 直传为单次 PUT（≤ 5 GB，本站默认上限 2 GB），大文件在弱网下失败时需要重新上传（24 小时后自动清理未完成的 OSS 上传）。
 - 外部下载链接由发布者提供，本站只做 302 跳转与计数，无法校验外部文件完整性；需要校验请使用本地上传（服务端计算 SHA-256）或 OSS 直传（浏览器端分块计算 SHA-256，服务端校验对象存在与大小）。
-- APK 分发：阿里云 OSS 默认域名不允许下载 `.apk`（`ApkDownloadForbidden`），即使 Bucket 私有 + 签名 URL + Range 请求也不行；`.exe` 等其他格式正常。因此 APK 请用本地上传；若未来要让 APK 走 OSS，需要给 Bucket 绑定自定义域名（CNAME，通常还需 ICP 备案与 HTTPS 证书）并在后端新增自定义下载域配置，当前未实现。
+- APK 分发：阿里云 OSS 默认域名不允许下载 `.apk`（`ApkDownloadForbidden`），即使 Bucket 私有 + 签名 URL + Range 请求也不行；`.exe` 等其他格式正常。要让 APK 走 OSS，需给 Bucket 绑定自定义域名（CNAME，国内 Bucket 通常需 ICP 备案，并配置 HTTPS 证书），再设置 `OSS_CUSTOM_DOMAIN`（如 `oss.fly117.top`）；未配置时 APK 继续使用本地上传。详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 的 OSS 章节。
 - 后台「存储占用」统计仅包含本地上传；OSS 用量与费用请在阿里云 OSS 控制台查看，Bucket 的版本控制、生命周期与跨域规则由站外 OSS 配置管理。
 - 备份不会自动上传到异地；建议按 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 定期执行并转存。
 

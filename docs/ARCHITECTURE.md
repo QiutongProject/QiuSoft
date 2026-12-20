@@ -96,7 +96,7 @@ apps (id, slug UNIQUE, name, tagline, description, category, tags JSON, icon, de
 - 资产的 `sourceType`：
   - `file`：引用 `uploads` 中的安装包；`fileName / size / sha256` 由服务端在创建/更新时填入。
   - `external`：保存外部 `url`，下载接口返回 302。
-  - `oss`：引用 `oss_uploads`（`oss_upload_id`）并保存服务端生成的对象键 `oss_key`；`fileName / size / sha256` 由 OSS 上传记录填入。对象键只由服务端生成（`releases/<appId>/<uploadId><ext>`），Bucket 为私有；下载接口返回短时签名 302。**`.apk` 不能使用 `oss` 来源**（阿里云禁止通过 OSS 默认域名分发 APK，`ApkDownloadForbidden`）；`upload-url` 直接返回 400 `VALIDATION_ERROR`，后台版本编辑器同样在选文件时拦截并提示改用「上传安装包」。`.exe` 等其他格式不受影响。
+  - `oss`：引用 `oss_uploads`（`oss_upload_id`）并保存服务端生成的对象键 `oss_key`；`fileName / size / sha256` 由 OSS 上传记录填入。对象键只由服务端生成（`releases/<appId>/<uploadId><ext>`），Bucket 为私有；下载接口返回短时签名 302。**`.apk` 使用 `oss` 来源需要配置 `OSS_CUSTOM_DOMAIN`**（绑定 Bucket 的自定义域名，例如 `oss.fly117.top`）：阿里云禁止通过 OSS 默认域名分发 APK（`ApkDownloadForbidden`），即使签名 URL/Range 也不行。配置后：`upload-url` 允许 `.apk`、后台放行、下载签名 URL 使用自定义域名（ali-oss `cname: true`），`GET /api/admin/session` 返回 `oss.apkEnabled=true`；未配置时 `upload-url` 返回 400 `VALIDATION_ERROR`、后台选 APK 时提示改用「上传安装包」。`.exe` 等其他格式不受影响。
 - OSS 上传记录生命周期：`pending`（已签发上传 URL，尚未校验）→ `ready`（服务端 HEAD 校验对象存在且大小一致，并保存浏览器计算的 SHA-256）。每个 OSS 上传最多被一个 asset 引用（409 `OSS_UPLOAD_IN_USE`）。
 - 下载计数：每次 `GET /api/download/:assetId` 在一个事务内递增 `assets.downloads` 并写入 `download_events`；`HEAD` 不计数。删除资源/版本/软件时对应事件一并删除。
 - 删除软件级联删除其版本、资源、下载事件；上传文件由孤儿清理器在 24 小时后回收（避免误删正在编辑中的上传）。
@@ -131,7 +131,7 @@ apps (id, slug UNIQUE, name, tagline, description, category, tags JSON, icon, de
 访客点击「下载」
   └─ GET /api/download/:assetId
        ├─ 本地文件：事务计数 → 读取 uploads/<stored> → 流式响应 attachment
-       ├─ OSS 文件（仅非 APK，如 .exe）：生成短时签名 GET URL（含 attachment 文件名）→ 事务计数 → 302 到 OSS
+       ├─ OSS 文件：生成短时签名 GET URL（含 attachment 文件名；配置 OSS_CUSTOM_DOMAIN 时使用自定义域名）→ 事务计数 → 302 到 OSS（未配置自定义域名时 APK 不允许走 OSS）
        └─ 外部链接：事务计数 → 302 Location: <url>
 ```
 
@@ -216,7 +216,7 @@ AI Agent / LLM → GET https://fly117.top/llms.txt
 - 生产发布由 `scripts/deploy-release.sh` 完成：本地构建 → 上传到 `/opt/softdock/releases/<UTC 时间戳>` → 设置 `root:www` 只读权限 → 原子切换 `/opt/softdock/current` 符号链接 → 重启 `softdock.service` → 轮询 `/api/health` → `nginx -t && nginx -s reload` → 清理旧版本（保留 5 个）。
 - Nginx 动态配置（安全头片段）也随发布包进入 releases 目录，切换后 reload 即生效；但 vhost 本身（如 `/sitemap.xml`、`/llms.txt` 的精确反代 location）不在发布包内，修改后需手动 `scp` 到 `/www/server/panel/vhost/nginx/fly117.top.conf` 并 reload。
 - 数据目录位于 releases 之外，升级不会触碰 `/opt/softdock/data` 与 `/opt/softdock/.env`；数据库结构迁移（例如为 `oss` 来源重建 `assets` 表）在启动时自动、幂等执行，升级前仍应备份。
-- 线上 `fly117.top` 由 Cloudflare 代理：页面与 `/api/` 经 Cloudflare，浏览器直传 OSS 与签名下载（非 APK）直连 `*.aliyuncs.com`；Cloudflare 不代理 SSH，部署脚本通过 `SOFTDOCK_REMOTE` 指定源站（例如 `SOFTDOCK_REMOTE=root@YOUR_SERVER_IP`）。
-- OSS 默认域名（`*.aliyuncs.com`）禁止公网分发 `.apk`：签名 GET 与 Range 请求也会返回 400 `ApkDownloadForbidden`（HEAD 正常）；必须绑定自定义 CNAME 域名才能从 OSS 分发 APK。因此本站 APK 全部使用本地上传/本地存储，`.exe` 等可继续使用 OSS；若未来要让 APK 走 OSS，需要新增自定义下载域名配置并在阿里云绑定 CNAME。
+- 线上 `fly117.top` 由 Cloudflare 代理：页面与 `/api/` 经 Cloudflare，浏览器直传 OSS 与签名下载（默认 `*.aliyuncs.com`，配置 `OSS_CUSTOM_DOMAIN` 后使用自定义下载域名）不经过 Cloudflare；Cloudflare 不代理 SSH，部署脚本通过 `SOFTDOCK_REMOTE` 指定源站（例如 `SOFTDOCK_REMOTE=root@YOUR_SERVER_IP`）。
+- OSS 默认域名（`*.aliyuncs.com`）禁止公网分发 `.apk`：签名 GET 与 Range 请求也会返回 400 `ApkDownloadForbidden`（HEAD 正常）；必须绑定自定义 CNAME 域名才能从 OSS 分发 APK。后端通过 `OSS_CUSTOM_DOMAIN` 支持该模式：下载 GET 使用 ali-oss `cname: true` 对自定义域名签名，PUT/HEAD/DELETE 仍走默认端点；`/api/admin/session` 暴露 `oss.apkEnabled`，配置后才允许 APK 使用 OSS。未配置时 APK 使用本地上传/本地存储，`.exe` 等可继续使用 OSS。
 - systemd 单元需要 `RestrictAddressFamilies=... AF_NETLINK`（OSS SDK 启动时调用 `os.networkInterfaces()`）；Nginx CSP 的 `connect-src` 必须包含 `https://*.aliyuncs.com`（浏览器直传 OSS），并放行 Cloudflare Web Analytics 所需来源。
 - 详细部署步骤与线上配置见 [DEPLOYMENT.md](DEPLOYMENT.md)。

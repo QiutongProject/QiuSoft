@@ -76,7 +76,7 @@ test('login: validation, bad credentials, success cookie + csrf, limits, session
       user: { username: 'admin' },
       csrfToken: login.json.csrfToken,
       limits: { maxUploadMb: 2048, maxImageMb: 8 },
-      oss: { enabled: false },
+      oss: { enabled: false, apkEnabled: false },
     });
     assert.equal(authed.headers.get('cache-control'), 'no-store');
 

@@ -39,6 +39,14 @@ export interface Config {
   ossAccessKeySecret: string | null;
   /** Resolved endpoint host, e.g. `oss-cn-beijing.aliyuncs.com` (empty when region is unset). */
   ossEndpoint: string;
+  /**
+   * Optional custom domain (CNAME) bound to the bucket, e.g. `oss.fly117.top`.
+   * When set, OSS download URLs are signed for this domain; this is also the
+   * only way to distribute APK objects through OSS (Aliyun rejects APK GETs on
+   * the default *.aliyuncs.com endpoint). Uploads/HEAD/DELETE still use the
+   * default endpoint.
+   */
+  ossCustomDomain: string | null;
   ossUploadTtlSeconds: number;
   ossDownloadTtlSeconds: number;
 }
@@ -117,6 +125,19 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       : `oss-${ossRegion}.aliyuncs.com`
     : '';
   const ossEndpoint = nonEmpty(env.OSS_ENDPOINT) ?? defaultOssEndpoint;
+  // Optional custom download domain (CNAME to the bucket). Normalize an optional
+  // https:// prefix and trailing slash, then require a bare hostname.
+  const rawOssCustomDomain = nonEmpty(env.OSS_CUSTOM_DOMAIN);
+  let ossCustomDomain: string | null = null;
+  if (rawOssCustomDomain) {
+    const normalized = rawOssCustomDomain.toLowerCase().replace(/^https:\/\//, '').replace(/\/+$/, '');
+    const hostnameRe =
+      /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+    if (!hostnameRe.test(normalized)) {
+      throw new Error('OSS_CUSTOM_DOMAIN must be a valid hostname, e.g. oss.example.com (no port or path)');
+    }
+    ossCustomDomain = normalized;
+  }
   const ossUploadTtlSeconds = parseInteger(env.OSS_UPLOAD_TTL_SECONDS, 1800, 1, 7 * 24 * 3600);
   const ossDownloadTtlSeconds = parseInteger(env.OSS_DOWNLOAD_TTL_SECONDS, 300, 1, 7 * 24 * 3600);
 
@@ -147,6 +168,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ossAccessKeyId,
     ossAccessKeySecret,
     ossEndpoint,
+    ossCustomDomain,
     ossUploadTtlSeconds,
     ossDownloadTtlSeconds,
   };

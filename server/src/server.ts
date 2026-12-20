@@ -130,7 +130,7 @@ export async function createSoftDockServer(config: Config, options: SoftDockServ
     if (oss) {
       // Logs only non-secret configuration; access keys are never logged.
       log(
-        `[softdock] OSS enabled: bucket=${oss.bucket} endpoint=${config.ossEndpoint} uploadTTL=${config.ossUploadTtlSeconds}s downloadTTL=${config.ossDownloadTtlSeconds}s`,
+        `[softdock] OSS enabled: bucket=${oss.bucket} endpoint=${config.ossEndpoint}${config.ossCustomDomain ? ` downloadDomain=${config.ossCustomDomain}` : ''} uploadTTL=${config.ossUploadTtlSeconds}s downloadTTL=${config.ossDownloadTtlSeconds}s`,
       );
     }
 

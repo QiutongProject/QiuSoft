@@ -152,7 +152,7 @@ certbot certonly --webroot -w /var/www/letsencrypt -d fly117.top \
 | Bucket | `qiusoft-releases-example`，华北2（北京），Endpoint `oss-cn-beijing.aliyuncs.com` |
 | Bucket 属性 | 标准存储、同城冗余（ZRS）、版本控制关闭、**阻止公共访问开启**、读写权限**私有**、服务端加密无 |
 | CORS 规则 | 来源：`https://fly117.top`、`http://127.0.0.1:5173`、`http://localhost:5173`、`http://127.0.0.1:3212`、`http://localhost:3212`；方法：`PUT`、`GET`、`HEAD`；允许 Headers：`*`；暴露 Headers：`ETag`、`x-oss-request-id`；缓存 600s |
-| 服务端配置 | `/opt/softdock/.env` 中的 `OSS_REGION`、`OSS_BUCKET`、`OSS_ENDPOINT`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_UPLOAD_TTL_SECONDS=1800`、`OSS_DOWNLOAD_TTL_SECONDS=300`（`root:root 0600`） |
+| 服务端配置 | `/opt/softdock/.env` 中的 `OSS_REGION`、`OSS_BUCKET`、`OSS_ENDPOINT`、`OSS_CUSTOM_DOMAIN`（可选）、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_UPLOAD_TTL_SECONDS=1800`、`OSS_DOWNLOAD_TTL_SECONDS=300`（`root:root 0600`） |
 | 对象键 | 服务端生成 `releases/<appId>/<uploadId><ext>`，客户端不可指定；下载名由签名 URL 的 `response-content-disposition` 还原原名 |
 | 清理 | 删除/替换版本资源时立即 best-effort 删除被移除对象及 `oss_uploads` 行；孤儿/未完成上传 24 小时后由 sweeper 清理并重试失败的删除 |
 
@@ -161,9 +161,16 @@ certbot certonly --webroot -w /var/www/letsencrypt -d fly117.top \
 - **现象**：点击 OSS 托管的 APK 下载时，浏览器最终打开 OSS 默认域名并显示 `ApkDownloadForbidden`（`The APK file is not allowed to be distributed in a public network using the OSS endpoint, please use CNAME instead.`）。阿里云禁止通过 `*.aliyuncs.com` 默认域名分发 `.apk`；实测即使 Bucket 私有、带签名 URL、带 `Range` 请求，GET 仍返回 400，HEAD 与 `.exe` 的 GET 正常（203/206，已验证 `InRead.exe` 与 `QiuBrowser` 安装包）。
 - **受影响资产**（修复前）：`echo-musci` 的 `Echo-Music-1.0.0-release.apk`（12,997,285 B，SHA-256 `54bf4b45…`）与 `tiktok` 的 `TikTok.apk`（485,042,032 B，SHA-256 `1440dacb…`），均为 `sourceType=oss`；其余 APK 原本就在本地存储。另 `InRead.exe`、`QiuBrowser` 为 OSS 托管的 `.exe`，不受影响。
 - **修复**：用本地原文件（与数据库 SHA-256 完全一致）在服务器本机回环通过后台上传 API 注册为本地上传，再通过后台发布版本 API 把两个 APK 资源由 `oss` 切换为 `file`（其他资源保持不变）；旧 OSS 对象由后端自动删除（HEAD → `NoSuchKey`/404），`oss_uploads` 对应行清理。下载恢复为走 `https://fly117.top/api/download/<assetId>`，HEAD 校验 `Content-Length` 与 `Content-Disposition` 正确。
-- **防复发**：`POST /api/admin/oss/upload-url` 与 `ReleaseEditorModal` 对 `.apk`（不区分大小写）直接拒绝并提示改用「上传安装包」（本地存储）；后端不会插入 pending 行、不会签名。`server/test/oss.test.ts` 增加 `.apk` / `.APK` / `.Apk` 断言。
+- **防复发**：`POST /api/admin/oss/upload-url` 与 `ReleaseEditorModal` 在**未配置 `OSS_CUSTOM_DOMAIN` 时**对 `.apk`（不区分大小写）直接拒绝并提示改用「上传安装包」（本地存储）；后端不会插入 pending 行、不会签名。`server/test/oss.test.ts` 增加 `.apk` / `.APK` / `.Apk` 断言及自定义域名放行用例。
 - **当前存储分工**：OSS 托管 `InkRead.exe`、`QiuBrowser-Setup-1.0.0.exe`；APK 全部走本地存储（Echo 正式版/Debug 版、InRead、NovelForge、Tiktok）。本地 `data/uploads` 约 656 MB，服务器磁盘余量约 22 GB。
-- **若以后要让 APK 走 OSS**：需先在阿里云为 Bucket 绑定自定义域名（CNAME，通常要求域名 ICP 备案并配置 HTTPS 证书），再在后端增加“自定义下载域名”配置并改用该域名签名下载；当前未实现，本次采用本地存储恢复下载。
+- **让 APK 走 OSS（已实现代码，待绑定自定义域名后启用）**：
+  1. 阿里云 OSS 控制台 → Bucket → 域名管理 → 绑定自定义域名（例如 `oss.fly117.top`；国内 Bucket 通常要求域名已 ICP 备案）。
+  2. 为自定义域名配置 HTTPS 证书：在阿里云数字证书管理服务申请免费 DV 证书或上传第三方证书，再在 OSS 域名管理里为该域名部署证书；证书需覆盖该域名。
+  3. DNS 增加 CNAME 记录指向 Bucket 默认 Endpoint（例如 `bucket.oss-cn-beijing.aliyuncs.com`）；推荐 DNS only（灰云），用户直连 OSS；若用 Cloudflare 代理，需把有效证书部署到 OSS 并保持 Full (strict)。
+  4. 验证 `https://<custom-domain>/` 返回 OSS 的 403 XML（域名与证书已生效）且签名对象可下载。
+  5. 在 `.env` 增加 `OSS_CUSTOM_DOMAIN=<custom-domain>` 并重启；`GET /api/admin/session` 的 `oss.apkEnabled` 变为 `true`，后台可用 OSS 上传 APK，下载签名 URL 使用自定义域名。
+  6. 迁移现有本地 APK：后台重新上传到 OSS，或在服务器侧通过后台上传票据（upload-url → PUT 到 OSS 默认端点 → complete → 更新版本资源为 oss）；旧本地文件由清理器回收。
+  - 回退：移除 `OSS_CUSTOM_DOMAIN` 并重启即可恢复「APK 仅本地上传」模式（已存于 OSS 的 APK 将无法通过默认域名下载，需先迁回本地）。
 
 RAM 子账号 `YOUR_RAM_USER` 已附加自定义策略 `QiuSoftOssReleasesPolicy`（只允许访问该 Bucket）：
 

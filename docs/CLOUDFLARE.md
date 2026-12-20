@@ -182,8 +182,8 @@ curl -sI "https://fly117.top$JS" | grep -iE 'HTTP/|cf-cache-status|content-encod
 ### 3.4 Free 套餐的坑
 
 - **100 MB 上传限制**：后台通过浏览器上传本地安装包经过 Cloudflare，单请求 >100 MB 会失败（413）。处理方式：
-  - `.exe` / `.zip` 等大文件可继续用「阿里云 OSS」直传（浏览器直连 OSS，不经过 Cloudflare 的 100 MB 限制；OSS 默认域名禁止分发 APK，见 README）；
-  - 本地 APK（尤其 TikTok 485 MB）无法经 Cloudflare 从浏览器上传到 `/api/admin/uploads`；需要走服务器侧上传（SSH/本机脚本）或未来给 OSS 绑定自定义域名。当前线上 APK 已全部在本地存储，可正常下载。
+  - `.exe` / `.zip` 等大文件可继续用「阿里云 OSS」直传（浏览器直连 OSS，不经过 Cloudflare 的 100 MB 限制）；
+  - `.apk` 只要配置了 `OSS_CUSTOM_DOMAIN` 也可走 OSS 直传（同样绕过 Cloudflare 的 100 MB 限制；见 docs/DEPLOYMENT.md 的 OSS 章节）；**未配置自定义域名时 APK 不能用 OSS 默认域名分发**，TikTok 这类 485 MB 的本地 APK 无法经 Cloudflare 从浏览器上传到 `/api/admin/uploads`，只能走服务器侧上传。当前线上 APK 仍在本地存储，可正常下载；绑定 `oss.fly117.top` 后再迁移到 OSS。
 - **速率限制只有 1 条且只能按 Path 计数**：不能按方法/Header 过滤；把额度留给 `/api/admin/login`。
 - **Bot Fight Mode 不可按路径跳过**：优先用 Free Managed Ruleset + 自定义规则；开启 Bot Fight Mode 前先做爬虫/客户端测试。
 - **自定义规则不支持正则**：不要把 PCRE 正则粘贴进表达式；`starts_with`/`ends_with` 足够覆盖本站场景。

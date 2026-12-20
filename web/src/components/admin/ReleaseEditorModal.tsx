@@ -99,6 +99,7 @@ function AssetRow({
   index,
   maxUploadMb,
   ossEnabled,
+  ossApkEnabled,
   onChange,
   onRemove,
   onUpload,
@@ -107,6 +108,7 @@ function AssetRow({
   index: number;
   maxUploadMb: number;
   ossEnabled: boolean;
+  ossApkEnabled: boolean;
   onChange: (patch: Partial<AssetDraft>) => void;
   onRemove: () => void;
   onUpload: (file: File) => void;
@@ -344,7 +346,7 @@ function AssetRow({
                   <strong>点击选择安装包，或拖拽文件到这里</strong>
                   <em>
                     {isOss
-                      ? `直传阿里云 OSS · 单个文件最大 ${maxUploadMb} MB · 浏览器计算 SHA-256 · APK 请用「上传安装包」`
+                      ? `直传阿里云 OSS · 单个文件最大 ${maxUploadMb} MB · 浏览器计算 SHA-256${ossApkEnabled ? '' : ' · APK 请用「上传安装包」'}`
                       : `单个文件最大 ${maxUploadMb} MB，支持 .exe、.dmg、.zip、.apk 等格式`}
                   </em>
                 </span>
@@ -381,7 +383,7 @@ export function ReleaseEditorModal({
   onClose: () => void;
   onSaved: (release: Release, app: AppDetail, mode: 'created' | 'updated') => void;
 }) {
-  const { ossEnabled } = useAuth();
+  const { ossEnabled, ossApkEnabled } = useAuth();
   const [version, setVersion] = useState('');
   const [channel, setChannel] = useState<Channel>('stable');
   const [title, setTitle] = useState('');
@@ -438,12 +440,13 @@ export function ReleaseEditorModal({
       updateAsset(key, { uploadError: '安装包文件内容为空，请重新选择文件。' });
       return;
     }
-    // AliCloud OSS rejects APK downloads on the default *.aliyuncs.com domain;
-    // keep APKs on first-party local storage (or bind a custom OSS domain).
-    if (/\.apk$/i.test(file.name)) {
+    // AliCloud OSS rejects APK downloads on the default *.aliyuncs.com domain.
+    // APKs are allowed on OSS only when the server has a custom download domain
+    // (OSS_CUSTOM_DOMAIN) configured; otherwise keep them on local storage.
+    if (/\.apk$/i.test(file.name) && !ossApkEnabled) {
       updateAsset(key, {
         uploadError:
-          '阿里云 OSS 默认域名不支持分发 APK 文件，请点击「上传安装包」改用本地存储后上传 APK。',
+          '阿里云 OSS 默认域名不支持分发 APK 文件，请点击「上传安装包」改用本地存储后上传 APK（或先配置 OSS 自定义下载域名）。',
       });
       return;
     }
@@ -727,6 +730,7 @@ export function ReleaseEditorModal({
                   index={index}
                   maxUploadMb={maxUploadMb}
                   ossEnabled={ossEnabled}
+                  ossApkEnabled={ossApkEnabled}
                   onChange={(patch) => updateAsset(asset.key, patch)}
                   onRemove={() => removeAsset(asset.key)}
                   onUpload={(file) => void uploadAsset(asset.key, file)}

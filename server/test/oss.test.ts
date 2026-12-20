@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../src/config.js';
-import { createOssService } from '../src/oss.js';
+import { createAliOssTransport, createOssService } from '../src/oss.js';
 import { createSoftDockServer, type SoftDockServer } from '../src/server.js';
 import { sweepOrphans } from '../src/sweeper.js';
 import { FakeOss } from './fake-oss.js';
@@ -90,7 +90,7 @@ test('session: oss.enabled reflects complete OSS config; disabled OSS → 503 OS
     const session = await request(t, 'GET', '/api/admin/session', { cookie: client.cookie });
     assert.equal(session.status, 200);
     assert.equal(session.json.authenticated, true);
-    assert.deepEqual(session.json.oss, { enabled: false });
+    assert.deepEqual(session.json.oss, { enabled: false, apkEnabled: false });
     assert.deepEqual(session.json.limits, { maxUploadMb: 2048, maxImageMb: 8 });
     assert.deepEqual(Object.keys(session.json).sort(), ['authenticated', 'csrfToken', 'limits', 'oss', 'user']);
 
@@ -127,7 +127,7 @@ test('session: oss.enabled reflects complete OSS config; disabled OSS → 503 OS
     async (t) => {
       const client = await loginAs(t);
       const session = await request(t, 'GET', '/api/admin/session', { cookie: client.cookie });
-      assert.deepEqual(session.json.oss, { enabled: false });
+      assert.deepEqual(session.json.oss, { enabled: false, apkEnabled: false });
       const res = await adminRequest(t, client, 'POST', '/api/admin/oss/upload-url', { body: { appId: 'x', fileName: 'a.zip', size: 1 } });
       assert.equal(res.status, 503);
       assert.equal(res.json.error.code, 'OSS_NOT_CONFIGURED');
@@ -141,7 +141,7 @@ test('session: oss.enabled reflects complete OSS config; disabled OSS → 503 OS
     async (t, oss, client) => {
       const session = await request(t, 'GET', '/api/admin/session', { cookie: client.cookie });
       assert.equal(session.status, 200);
-      assert.deepEqual(session.json.oss, { enabled: true });
+      assert.deepEqual(session.json.oss, { enabled: true, apkEnabled: false });
       assert.deepEqual(session.json.limits, { maxUploadMb: 2048, maxImageMb: 8 });
       assert.equal(session.json.user.username, 'admin');
       // Unauthenticated probe still returns exactly { authenticated: false }.
@@ -162,13 +162,94 @@ test('session: oss.enabled reflects complete OSS config; disabled OSS → 503 OS
   await withOssServer(
     async (t, oss, client) => {
       const session = await request(t, 'GET', '/api/admin/session', { cookie: client.cookie });
-      assert.deepEqual(session.json.oss, { enabled: true });
+      assert.deepEqual(session.json.oss, { enabled: true, apkEnabled: false });
       assert.ok(t.logs.join('\n').includes('endpoint=custom-oss.example.test'), t.logs.join('\n'));
       assert.ok(t.logs.join('\n').includes('uploadTTL=900s downloadTTL=120s'), t.logs.join('\n'));
       assert.equal(oss.signPutCalls.length, 0);
     },
     { OSS_ENDPOINT: 'custom-oss.example.test', OSS_UPLOAD_TTL_SECONDS: '900', OSS_DOWNLOAD_TTL_SECONDS: '120' },
   );
+});
+
+test('OSS custom domain: APK uploads allowed, downloads sign for the CNAME host, PUT keeps default endpoint, invalid domain rejected', async () => {
+  const fake = new FakeOss();
+  await withOssServer(
+    async (t, oss, client) => {
+      const session = await request(t, 'GET', '/api/admin/session', { cookie: client.cookie });
+      assert.equal(session.status, 200);
+      assert.deepEqual(session.json.oss, { enabled: true, apkEnabled: true });
+      assertNoOssSecrets(session.json);
+      assert.ok(t.logs.join('\n').includes('downloadDomain=oss.example.test'), t.logs.join('\n'));
+
+      // APK upload-url is accepted once a custom download domain is configured.
+      const app = await publishedApp(t, client, 'apk-oss', 'APK OSS 应用');
+      const ready = await createReadyOssUpload(t, client, oss, {
+        appId: app.id,
+        fileName: 'Demo.apk',
+        data: Buffer.from('fake-apk-payload'),
+      });
+      const rel = await adminRequest(t, client, 'POST', `/api/admin/apps/${app.id}/releases`, {
+        body: ossReleasePayload(ready.uploadId, {
+          version: '1.0.0',
+          assets: [ossAssetInput(ready.uploadId, { platform: 'android', label: 'Android APK' })],
+        }),
+      });
+      assert.equal(rel.status, 201, rel.text);
+      const asset = rel.json.release.assets[0];
+      assert.equal(asset.sourceType, 'oss');
+      assert.equal(asset.fileName, 'Demo.apk');
+      const assetId = asset.id as string;
+
+      // Public download: 302 to the (fake) signed URL and counted once.
+      const dl = await request(t, 'GET', `/api/download/${assetId}`);
+      assert.equal(dl.status, 302, dl.text.slice(0, 160));
+      assert.ok((dl.headers.get('location') ?? '').startsWith(`${fake.baseUrl}/${ready.objectKey}?`));
+      const row = t.db.prepare('SELECT downloads FROM assets WHERE id = ?').get(assetId) as { downloads: number };
+      assert.equal(row.downloads, 1);
+
+      // Real ali-oss signing (no network): GET uses the custom CNAME host while
+      // the signature is still for `/bucket/object`; PUT keeps the default host.
+      const transport = createAliOssTransport(t.config);
+      const getUrl = new URL(
+        await transport.signGetUrl(ready.objectKey, { filename: 'Demo.apk', expiresSeconds: 300, now: new Date() }),
+      );
+      assert.equal(getUrl.protocol, 'https:');
+      assert.equal(getUrl.hostname, 'oss.example.test');
+      assert.equal(getUrl.pathname, `/${ready.objectKey}`);
+      assert.equal(getUrl.searchParams.get('OSSAccessKeyId'), TEST_OSS_ENV.OSS_ACCESS_KEY_ID);
+      assert.ok(getUrl.searchParams.get('Signature'));
+      assert.ok(getUrl.searchParams.get('Expires'));
+      assert.ok((getUrl.searchParams.get('response-content-disposition') ?? '').includes('Demo.apk'));
+      const putUrl = new URL(
+        await transport.signPutUrl(ready.objectKey, {
+          contentType: 'application/octet-stream',
+          expiresSeconds: 300,
+          now: new Date(),
+        }),
+      );
+      assert.equal(putUrl.hostname, 'test-bucket.oss-cn-test.aliyuncs.com');
+    },
+    { OSS_CUSTOM_DOMAIN: 'oss.example.test' },
+    fake,
+  );
+
+  // Domain config normalization + validation (no network needed).
+  const baseEnv = {
+    ...TEST_OSS_ENV,
+    NODE_ENV: 'test',
+    DATA_DIR: path.join(os.tmpdir(), 'softdock-cfg-oss-domain'),
+    PORT: '0',
+    HOST: '127.0.0.1',
+    ADMIN_USERNAME,
+    ADMIN_INITIAL_PASSWORD: ADMIN_PASSWORD,
+    COOKIE_SECURE: 'false',
+  };
+  const normalized = loadConfig({ ...baseEnv, OSS_CUSTOM_DOMAIN: '  https://OSS.Example.Test/  ' });
+  assert.equal(normalized.ossCustomDomain, 'oss.example.test');
+  assert.equal(loadConfig(baseEnv).ossCustomDomain, null);
+  for (const bad of ['https://oss.example.test/path', 'oss.example.test:443', 'http://oss.example.test', 'bad domain', 'localhost']) {
+    assert.throws(() => loadConfig({ ...baseEnv, OSS_CUSTOM_DOMAIN: bad }), /OSS_CUSTOM_DOMAIN/, bad);
+  }
 });
 
 /* ================================================================== */
@@ -769,7 +850,7 @@ test('OSS disabled at runtime: existing OSS assets answer 500 OSS_SIGN_FAILED wi
     try {
       const client2 = await loginAs(t2);
       const session = await request(t2, 'GET', '/api/admin/session', { cookie: client2.cookie });
-      assert.deepEqual(session.json.oss, { enabled: false });
+      assert.deepEqual(session.json.oss, { enabled: false, apkEnabled: false });
       // Download → 500 OSS_SIGN_FAILED, counters unchanged.
       fake.resetCalls();
       const dl = await request(t2, 'GET', `/api/download/${assetId}`);

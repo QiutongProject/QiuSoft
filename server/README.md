@@ -75,11 +75,12 @@ Node 22.13+ and run it from any directory as long as `DATA_DIR` is absolute
 | `OSS_ACCESS_KEY_ID` | unset | **required for OSS**; RAM sub-account id, never logged/returned |
 | `OSS_ACCESS_KEY_SECRET` | unset | **required for OSS**; never logged/returned |
 | `OSS_ENDPOINT` | derived | optional endpoint host; default `oss-<region>.aliyuncs.com`, or `<region>.aliyuncs.com` when `OSS_REGION` already starts with `oss-` (e.g. `oss-cn-beijing` → `oss-cn-beijing.aliyuncs.com`) |
+| `OSS_CUSTOM_DOMAIN` | unset | optional CNAME host bound to the bucket (e.g. `oss.example.com`; no scheme/path/port). When set: download GET URLs are signed for this host, and `.apk` uploads to OSS are allowed (Aliyun forbids APK downloads on the default endpoint). Uploads/HEAD/DELETE keep using `OSS_ENDPOINT`. Must have DNS + a valid HTTPS certificate configured before enabling |
 | `OSS_UPLOAD_TTL_SECONDS` | `1800` | lifetime of presigned upload `PUT` URLs (1..604800) |
 | `OSS_DOWNLOAD_TTL_SECONDS` | `300` | lifetime of presigned download `GET` URLs (1..604800) |
 
 OSS is **enabled iff** all four required variables are non-empty; `GET
-/api/admin/session` then returns `oss: { enabled: true }` and `/api/admin/oss/*`
+/api/admin/session` then returns `oss: { enabled: true, apkEnabled: <true iff OSS_CUSTOM_DOMAIN is set> }` and `/api/admin/oss/*`
 works. Otherwise `oss.enabled` is false and those endpoints answer 503
 `OSS_NOT_CONFIGURED`. `OSS_ENDPOINT` and the TTLs are optional extras.
 

@@ -331,7 +331,7 @@ test('legacy DB (old assets CHECK, no oss tables) migrates on boot: rows, rowid 
     /* ---------------- HTTP API on the migrated DB ---------------- */
     const client = await loginAs(t, 'admin', 'migrated-admin-pass-1');
     const session = await request(t, 'GET', '/api/admin/session', { cookie: client.cookie });
-    assert.deepEqual(session.json.oss, { enabled: true });
+    assert.deepEqual(session.json.oss, { enabled: true, apkEnabled: false });
     const adminApp = (await adminRequest(t, client, 'GET', `/api/admin/apps/${APP_ID}`)).json.app;
     assert.equal(adminApp.name, '旧版应用 Legacy');
     assert.equal(adminApp.featured, true);
