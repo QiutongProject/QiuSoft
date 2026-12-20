@@ -152,7 +152,8 @@ certbot certonly --webroot -w /var/www/letsencrypt -d fly117.top \
 | Bucket | `qiusoft-releases-example`，华北2（北京），Endpoint `oss-cn-beijing.aliyuncs.com` |
 | Bucket 属性 | 标准存储、同城冗余（ZRS）、版本控制关闭、**阻止公共访问开启**、读写权限**私有**、服务端加密无 |
 | CORS 规则 | 来源：`https://fly117.top`、`http://127.0.0.1:5173`、`http://localhost:5173`、`http://127.0.0.1:3212`、`http://localhost:3212`；方法：`PUT`、`GET`、`HEAD`；允许 Headers：`*`；暴露 Headers：`ETag`、`x-oss-request-id`；缓存 600s |
-| 服务端配置 | `/opt/softdock/.env` 中的 `OSS_REGION`、`OSS_BUCKET`、`OSS_ENDPOINT`、`OSS_CUSTOM_DOMAIN`（可选）、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_UPLOAD_TTL_SECONDS=1800`、`OSS_DOWNLOAD_TTL_SECONDS=300`（`root:root 0600`） |
+| 服务端配置 | `/opt/softdock/.env` 中的 `OSS_REGION`、`OSS_BUCKET`、`OSS_ENDPOINT`、`OSS_CUSTOM_DOMAIN=oss.fly117.top`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_UPLOAD_TTL_SECONDS=1800`、`OSS_DOWNLOAD_TTL_SECONDS=300`（`root:root 0600`） |
+| 自定义下载域名 | `oss.fly117.top`：CNAME → Bucket 默认 Endpoint；Cloudflare 橙云代理（边缘证书 `CN=fly117.top` 覆盖 `*.fly117.top`）；OSS 侧未上传自定义证书，Cloudflare 回源正常；`OSS_CUSTOM_DOMAIN=oss.fly117.top`（2026-12-20 启用） |
 | 对象键 | 服务端生成 `releases/<appId>/<uploadId><ext>`，客户端不可指定；下载名由签名 URL 的 `response-content-disposition` 还原原名 |
 | 清理 | 删除/替换版本资源时立即 best-effort 删除被移除对象及 `oss_uploads` 行；孤儿/未完成上传 24 小时后由 sweeper 清理并重试失败的删除 |
 
@@ -162,15 +163,16 @@ certbot certonly --webroot -w /var/www/letsencrypt -d fly117.top \
 - **受影响资产**（修复前）：`echo-musci` 的 `Echo-Music-1.0.0-release.apk`（12,997,285 B，SHA-256 `54bf4b45…`）与 `tiktok` 的 `TikTok.apk`（485,042,032 B，SHA-256 `1440dacb…`），均为 `sourceType=oss`；其余 APK 原本就在本地存储。另 `InRead.exe`、`QiuBrowser` 为 OSS 托管的 `.exe`，不受影响。
 - **修复**：用本地原文件（与数据库 SHA-256 完全一致）在服务器本机回环通过后台上传 API 注册为本地上传，再通过后台发布版本 API 把两个 APK 资源由 `oss` 切换为 `file`（其他资源保持不变）；旧 OSS 对象由后端自动删除（HEAD → `NoSuchKey`/404），`oss_uploads` 对应行清理。下载恢复为走 `https://fly117.top/api/download/<assetId>`，HEAD 校验 `Content-Length` 与 `Content-Disposition` 正确。
 - **防复发**：`POST /api/admin/oss/upload-url` 与 `ReleaseEditorModal` 在**未配置 `OSS_CUSTOM_DOMAIN` 时**对 `.apk`（不区分大小写）直接拒绝并提示改用「上传安装包」（本地存储）；后端不会插入 pending 行、不会签名。`server/test/oss.test.ts` 增加 `.apk` / `.APK` / `.Apk` 断言及自定义域名放行用例。
-- **当前存储分工**：OSS 托管 `InkRead.exe`、`QiuBrowser-Setup-1.0.0.exe`；APK 全部走本地存储（Echo 正式版/Debug 版、InRead、NovelForge、Tiktok）。本地 `data/uploads` 约 656 MB，服务器磁盘余量约 22 GB。
-- **让 APK 走 OSS（已实现代码，待绑定自定义域名后启用）**：
-  1. 阿里云 OSS 控制台 → Bucket → 域名管理 → 绑定自定义域名（例如 `oss.fly117.top`；国内 Bucket 通常要求域名已 ICP 备案）。
-  2. 为自定义域名配置 HTTPS 证书：在阿里云数字证书管理服务申请免费 DV 证书或上传第三方证书，再在 OSS 域名管理里为该域名部署证书；证书需覆盖该域名。
-  3. DNS 增加 CNAME 记录指向 Bucket 默认 Endpoint（例如 `bucket.oss-cn-beijing.aliyuncs.com`）；推荐 DNS only（灰云），用户直连 OSS；若用 Cloudflare 代理，需把有效证书部署到 OSS 并保持 Full (strict)。
-  4. 验证 `https://<custom-domain>/` 返回 OSS 的 403 XML（域名与证书已生效）且签名对象可下载。
-  5. 在 `.env` 增加 `OSS_CUSTOM_DOMAIN=<custom-domain>` 并重启；`GET /api/admin/session` 的 `oss.apkEnabled` 变为 `true`，后台可用 OSS 上传 APK，下载签名 URL 使用自定义域名。
-  6. 迁移现有本地 APK：后台重新上传到 OSS，或在服务器侧通过后台上传票据（upload-url → PUT 到 OSS 默认端点 → complete → 更新版本资源为 oss）；旧本地文件由清理器回收。
-  - 回退：移除 `OSS_CUSTOM_DOMAIN` 并重启即可恢复「APK 仅本地上传」模式（已存于 OSS 的 APK 将无法通过默认域名下载，需先迁回本地）。
+- **当前存储分工（2026-12-20 迁移后）**：OSS 托管 9 个对象：7 个 APK（`QiuAiChat.apk`、`Echo-Music-1.0.0-release.apk`、`Echo-Music-1.0.0-debug.apk`、`NovelForge-Android-v1.0.0.apk`、`InkRead-Android-v1.0.0.apk`、`LibreTV.apk`、`TikTok.apk`）以及 `InkRead.exe`、`QiuBrowser-Setup-1.0.0.exe`。本地文件资源只剩 `NovelForge.exe`、`Xchat-2.0.2.apk.1`；`data/uploads` 约 117 MB，磁盘余量约 21 GB。
+- **让 APK 走 OSS（已启用）**：
+  1. 阿里云 OSS 控制台 → Bucket → 域名管理 → 绑定自定义域名 `oss.fly117.top`（已完成；国内 Bucket 通常要求域名已 ICP 备案）。
+  2. HTTPS：实际采用 **Cloudflare 橙云代理**，浏览器→Cloudflare 边缘证书（覆盖 `*.fly117.top`）提供 HTTPS；Cloudflare→OSS 回源在当前 SSL 配置下正常（`oss.fly117.top` 未在 OSS 上传自定义证书也可回源成功，响应 403 OSS XML 的 `HostId` 为 `oss.fly117.top`，证明 OSS 按自定义域名路由）。若改为灰云直连，则必须在 OSS 自定义域名上部署公网可信证书（阿里云证书服务/Let's Encrypt 等）。
+  3. Cloudflare DNS：`oss` CNAME → Bucket 默认 Endpoint，**Proxied（橙云）**（已完成；公网 DNS 解析到 Cloudflare 104.21.18.150 / 172.67.182.158，本机若缓存旧 OSS IP 需等 TTL 或刷新 DNS）。
+  4. 验证：`curl -I https://oss.fly117.top/` 返回 Cloudflare 边缘的 403 OSS XML（`curl ssl_verify=0`，证书 `CN=fly117.top`），无证书错误；临时 APK 对象经 `oss.fly117.top` 签名 GET 返回 206，默认端点对照返回 400 `ApkDownloadForbidden`。
+  5. `.env` 已增加 `OSS_CUSTOM_DOMAIN=oss.fly117.top` 并重启；启动日志 `downloadDomain=oss.fly117.top`，`GET /api/admin/session` 返回 `oss: { enabled: true, apkEnabled: true }`；后台可用「阿里云 OSS」上传 APK，下载签名 URL 使用自定义域名。
+  6. 迁移现有本地 APK（已完成）：通过后台上传票据（`upload-url` → PUT 到 OSS 默认端点 → `complete`）与版本资源更新把 7 个本地 APK 全部切为 `oss`；本地原文件（8 条旧 `uploads` 记录，含 1 条重复记录）已清理，释放约 698.6 MB；旧 OSS 待清理对象（中断上传）与 pending 记录已删除，`oss_uploads` 现为 9 ready / 0 pending。
+  - 回退：移除 `OSS_CUSTOM_DOMAIN` 并重启即可恢复「APK 仅本地上传」模式（已存于 OSS 的 APK 将无法通过默认域名下载，需先迁回本地）；当前线上不回退。
+  - 迁移方式说明：本地已有的 APK 从本机直传 OSS（约 5.5–6.6 MB/s），仅存于服务器的 LibreTV 先下载到本机再上传；服务器直传 OSS 实测约 0.4 MB/s，TikTok 这类大文件不宜走服务器单连接上传。
 
 RAM 子账号 `YOUR_RAM_USER` 已附加自定义策略 `QiuSoftOssReleasesPolicy`（只允许访问该 Bucket）：
 
@@ -427,5 +429,6 @@ tail -n 80 /www/wwwlogs/fly117.top.error.log 2>/dev/null || tail -n 80 /www/wwwl
 | APK 修复后线上验证 | `GET /api/apps/echo-musci` 与 `/api/apps/tiktok` 中 APK 均为 `sourceType=file`、`ossKey=null`；`HEAD /api/download/85729a1e-…` → `200`、`Content-Length: 12997285`；`HEAD /api/download/747cda8e-…` → `200`、`Content-Length: 485042032`、`Content-Disposition: attachment; filename="TikTok.apk"`；本地文件 SHA-256 与迁移前一致；`data/uploads` 约 656 MB，磁盘余量约 22 GB |
 | APK 防复发（发布 `20261219-173213`） | 服务端 `upload-url` 与前端在文件名以 `.apk`（不区分大小写）结尾时拒绝并提示改用「上传安装包」；`server/test/oss.test.ts` 增加 3 个文件名断言，`pnpm --filter @softdock/server test` **65 / 65 通过**；线上实测 `POST /api/admin/oss/upload-url` 传 `live-guard-test.apk` → `400 VALIDATION_ERROR`（消息含「APK」「上传安装包」），对照 `.exe` → `201` 正常签发（测试用的 pending 行已清理，`oss_uploads` 仍为 2） |
 | 修复后数据终态（2026-12-20 01:35 CST） | `apps=6`（`xchat`、`tiktok`、`echo-musci`、`qiubrowser`、`inread`、`novelforge`）、`releases=5`、`assets=8`、`download_events=9`、`uploads=21`、`oss_uploads=2`、`admins=1`、`settings=10`；`integrity_check=ok`；APK 资产 5 个全部 `sourceType=file`、`oss_key` 为空；OSS 资产仅 `InkRead.exe`、`QiuBrowser-Setup-1.0.0.exe`；在线服务 `20261219-173213`，`active`；`/sitemap.xml` 9 个 URL、`/llms.txt` 含 6 款软件 |
+| APK 走 OSS 启用与迁移（2026-12-20） | 站长完成 `oss.fly117.top` 绑定与 Cloudflare 橙云切换；`https://oss.fly117.top/` 返回 OSS 403 XML（Cloudflare 边缘证书有效）；临时 APK 经自定义域名签名 GET 206、默认端点 400。`.env` 增加 `OSS_CUSTOM_DOMAIN=oss.fly117.top` 并重启，session `oss={enabled:true,apkEnabled:true}`；7 个本地 APK 全部迁移为 `oss`（SHA-256 与数据库逐一比对；本地直传约 5.5–6.6 MB/s）；7 个 APK 下载均 302 到 `oss.fly117.top` 签名 URL，经 Cloudflare Range 0-31 全部 206 且 `Content-Disposition` 正确；`QiuAiChat.apk` 整包下载 SHA-256 一致；清理 8 条旧本地 `uploads` 记录（释放约 698.6 MB）与 stale pending 记录/对象；`oss_uploads` 9 ready / 0 pending，迁移前后各备份一次 |
 | 生产截图 | [production-home.png](screenshots/production-home.png)、[production-admin-dashboard.png](screenshots/production-admin-dashboard.png)、[production-admin-apps.png](screenshots/production-admin-apps.png)、[production-admin-login.png](screenshots/production-admin-login.png)、[production-mobile-home.png](screenshots/production-mobile-home.png)（均按当前线上状态刷新，含已发布软件） |
 | 演示数据截图 | 仅用于文档展示，由本地 `SEED_DEMO=1` 实例生成，见 `docs/screenshots/*-demo-*.png` 与 `oss-upload.png`；**未进入生产数据库** |

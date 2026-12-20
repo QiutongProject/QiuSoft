@@ -429,6 +429,10 @@ whose `Location` is a short-lived signed URL on the custom domain (e.g.
 same custom domain while it is configured. Uploads (`PUT`), `complete` HEAD checks and
 DELETE cleanup keep using `OSS_ENDPOINT`.
 
+Production note (2026-12-20): `OSS_CUSTOM_DOMAIN=oss.fly117.top` (Cloudflare proxied) is
+configured; all 7 APK assets and both `.exe` assets are served through OSS via signed
+302 redirects to `https://oss.fly117.top/...`.
+
 Secrets only come from the server environment (production `/opt/softdock/.env`,
 `root:root 600`); they are never logged, returned by any API or shipped to the browser.
 The bucket must be private, and its CORS rules must allow the site origin(s) with methods

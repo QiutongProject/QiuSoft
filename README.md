@@ -218,7 +218,7 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 | `SESSION_TTL_DAYS` | `7` |
 | `MAX_UPLOAD_MB` / `MAX_IMAGE_MB` | `2048` / `8`（Nginx `client_max_body_size` 与之匹配；同时约束 OSS 单文件大小） |
 | `OSS_REGION` / `OSS_BUCKET` / `OSS_ENDPOINT` | `oss-cn-beijing` / `qiusoft-releases-example` / `oss-cn-beijing.aliyuncs.com` |
-| `OSS_CUSTOM_DOMAIN` | 可选，绑定 Bucket 的自定义下载域名（如 `oss.fly117.top`，需先完成 CNAME 与 HTTPS 证书）；配置后 OSS 下载使用该域名并允许 APK 使用 OSS |
+| `OSS_CUSTOM_DOMAIN` | `oss.fly117.top`（绑定 Bucket 的自定义下载域名，Cloudflare 橙云代理；OSS 下载签名使用该域名并允许 APK 使用 OSS） |
 | `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` | 仅授权该 Bucket 的 RAM 子账号密钥（仅存于 `.env`，`0600`） |
 | `OSS_UPLOAD_TTL_SECONDS` / `OSS_DOWNLOAD_TTL_SECONDS` | `1800` / `300`（直传与下载签名 URL 有效期） |
 | `SEED_DEMO` | 生产**不要**启用 |
@@ -233,9 +233,9 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 
 - 站点：<https://fly117.top>（Cloudflare 代理 + 源站 Nginx；Let's Encrypt 证书自动续期；HTTP 自动 301 到 HTTPS）。
 - 后台：<https://fly117.top/admin>（已初始化管理员账号；管理员密码由站长保管；初始密码不再保存在服务器磁盘上）。
-- 内容：线上已有发布者通过后台发布的软件（本仓库不内置任何软件；演示截图中的虚构软件不进入生产数据库）。截至 2026-12-20 线上已有 6 款已发布软件：`xchat`、`tiktok`、`echo-musci`、`qiubrowser`、`inread`、`novelforge`。
+- 内容：线上已有发布者通过后台发布的软件（本仓库不内置任何软件；演示截图中的虚构软件不进入生产数据库）。截至 2026-12-20 线上已有 9 款已发布软件：`xchat`、`tiktok`、`echo-musci`、`qiubrowser`、`inread`、`novelforge`、`libretv`、`qiuaichat`、`qiuexplorer`。
 - 安装包存储：已启用阿里云 OSS（`qiusoft-releases-example`，华北2·北京，私有 Bucket + 阻止公共访问）；后台发布版本时可选择「阿里云 OSS」直传，也可继续使用本地上传或外部链接。
-- APK 与 OSS：阿里云禁止通过 OSS 默认域名（`*.aliyuncs.com`）分发 `.apk`（GET 返回 `ApkDownloadForbidden`，需绑定自定义 CNAME 域名）。后端已支持 `OSS_CUSTOM_DOMAIN`：配置后 APK 可走 OSS，下载签名使用自定义域名；当前线上 APK 仍为本地存储，待自定义域名绑定完成后迁移。`InRead.exe`、`QiuBrowser` 安装包继续由 OSS 托管。
+- APK 与 OSS：已配置 `OSS_CUSTOM_DOMAIN=oss.fly117.top`（CNAME → OSS Bucket 默认 Endpoint，Cloudflare 橙云代理，HTTPS 由 Cloudflare 边缘证书提供）。线上 7 个 APK 资产（`QiuAiChat.apk`、Echo 正式版/Debug 版、`NovelForge-Android-v1.0.0.apk`、`InkRead-Android-v1.0.0.apk`、`LibreTV.apk`、`TikTok.apk`）已全部迁移到 OSS；`/api/download/:assetId` 返回 302 到 `https://oss.fly117.top/...` 的短时签名 URL（仍经本站计数），实测 Range 206 与整包 SHA-256 校验通过。`InRead.exe`、`QiuBrowser-Setup-1.0.0.exe` 同样经该自定义域名分发；本地仅保留 `NovelForge.exe`、`Xchat-2.0.2.apk.1` 两个文件资源（`data/uploads` 约 117 MB）。
 - 网站地图：<https://fly117.top/sitemap.xml> 实时生成，当前已包含已发布软件（如 `/apps/novelforge`）；`robots.txt` 与页面 `<link rel="sitemap">` 已指向该地址，发布/下线/删除软件后自动生效。
 - AI / LLM 摘要：<https://fly117.top/llms.txt> 动态生成，包含站点说明、主要页面与已发布软件；与网站地图同样自动更新。
 - 服务器路径：`/opt/softdock/current`（当前版本）、`/opt/softdock/releases/`（历史版本，保留最近 5 个）、`/opt/softdock/data`（数据）。
@@ -245,9 +245,9 @@ DATA_DIR=./.qa/data WEB_DIST=./web/dist PORT=3211 SEED_DEMO=1 \
 ## 已知边界
 
 - 单机单进程部署：登录限流与在线会话吊销基于单个 Node 进程 + SQLite；不要对同一 `DATA_DIR` 启动多个实例。
-- 不支持断点续传 / Range 下载；本地大文件通过 Nginx 关闭请求/响应缓冲后直接流式转发；OSS 直传为单次 PUT（≤ 5 GB，本站默认上限 2 GB），大文件在弱网下失败时需要重新上传（24 小时后自动清理未完成的 OSS 上传）。
+- 不支持断点续传 / Range 下载（OSS 签名 URL 本身由 OSS/Cloudflare 支持 Range，浏览器可断点续传；本站固定返回 302，不代理文件流）；本地大文件通过 Nginx 关闭请求/响应缓冲后直接流式转发；OSS 直传为单次 PUT（≤ 5 GB，本站默认上限 2 GB），大文件在弱网下失败时需要重新上传（24 小时后自动清理未完成的 OSS 上传）。
 - 外部下载链接由发布者提供，本站只做 302 跳转与计数，无法校验外部文件完整性；需要校验请使用本地上传（服务端计算 SHA-256）或 OSS 直传（浏览器端分块计算 SHA-256，服务端校验对象存在与大小）。
-- APK 分发：阿里云 OSS 默认域名不允许下载 `.apk`（`ApkDownloadForbidden`），即使 Bucket 私有 + 签名 URL + Range 请求也不行；`.exe` 等其他格式正常。要让 APK 走 OSS，需给 Bucket 绑定自定义域名（CNAME，国内 Bucket 通常需 ICP 备案，并配置 HTTPS 证书），再设置 `OSS_CUSTOM_DOMAIN`（如 `oss.fly117.top`）；未配置时 APK 继续使用本地上传。详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 的 OSS 章节。
+- APK 分发：阿里云 OSS 默认域名不允许下载 `.apk`（`ApkDownloadForbidden`），即使 Bucket 私有 + 签名 URL + Range 请求也不行；`.exe` 等其他格式正常。要让 APK 走 OSS，需给 Bucket 绑定自定义域名（CNAME，国内 Bucket 通常需 ICP 备案，并配置 HTTPS 证书或 Cloudflare 代理），再设置 `OSS_CUSTOM_DOMAIN`。**生产已启用**：`oss.fly117.top`（Cloudflare 橙云代理）；未配置 `OSS_CUSTOM_DOMAIN` 时 APK 仍可使用本地上传，后台与服务端会拦截 APK 走 OSS。详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 的 OSS 章节。
 - 后台「存储占用」统计仅包含本地上传；OSS 用量与费用请在阿里云 OSS 控制台查看，Bucket 的版本控制、生命周期与跨域规则由站外 OSS 配置管理。
 - 备份不会自动上传到异地；建议按 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 定期执行并转存。
 
